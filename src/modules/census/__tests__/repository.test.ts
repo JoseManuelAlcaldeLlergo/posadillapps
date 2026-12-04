@@ -15,7 +15,9 @@ import {
   listCodesOfReading,
   listReadings,
   listReadingsOfSheep,
+  countUnknownSex,
   listSheep,
+  markUnknownSexAsFemale,
   listSheepFilterOptions,
   NO_VALUE,
   previewImport,
@@ -163,7 +165,7 @@ describe('listSheep', () => {
 
   it('filters by sex, breed and group, including animals without them', () => {
     const [a, b] = ['724010022935095', '724010022935096'].map((code) => findSheepByCode(db, code)!);
-    const details = { birthDate: null, damId: null, sireId: null, notes: null };
+    const details = { birthDate: null, hasGivenBirth: false, damId: null, sireId: null, notes: null };
     updateSheepDetails(db, a.id, { ...details, sex: 'female', breed: 'Merina', groupName: 'Lote 1' });
     updateSheepDetails(db, b.id, { ...details, sex: 'male', breed: 'Merina', groupName: null });
 
@@ -200,6 +202,21 @@ describe('listSheep', () => {
   });
 });
 
+describe('markUnknownSexAsFemale', () => {
+  it('sets as female only the animals of unknown sex, removed ones too', () => {
+    importCodes([A, B, C], '2026-12-04');
+    const [a, b, c] = [A, B, C].map((code) => findSheepByCode(db, code)!);
+    const details = { breed: null, birthDate: null, groupName: null, hasGivenBirth: false, damId: null, sireId: null, notes: null };
+    updateSheepDetails(db, a.id, { ...details, sex: 'male' });
+    removeSheep(db, c.id, { date: '2026-12-05', cause: 'sale' });
+
+    expect(countUnknownSex(db)).toBe(2);
+    expect(markUnknownSexAsFemale(db)).toBe(2);
+    expect([a, b, c].map((animal) => getSheep(db, animal.id)?.sex)).toEqual(['male', 'female', 'female']);
+    expect(countUnknownSex(db)).toBe(0);
+  });
+});
+
 describe('editing animals', () => {
   it('updates the details and links the parents', () => {
     importCodes([A, B, C], '2026-12-04');
@@ -209,11 +226,20 @@ describe('editing animals', () => {
       breed: 'Merina',
       birthDate: '2025-02-10',
       groupName: 'Lote 1',
+      hasGivenBirth: true,
       damId: a.id,
       sireId: b.id,
       notes: 'Cojea',
     });
-    expect(getSheep(db, c.id)).toMatchObject({ sex: 'female', breed: 'Merina', damId: a.id, sireId: b.id });
+    expect(getSheep(db, c.id)).toMatchObject({
+      sex: 'female',
+      breed: 'Merina',
+      hasGivenBirth: true,
+      damId: a.id,
+      sireId: b.id,
+    });
+    // Animals start as not having given birth.
+    expect(getSheep(db, a.id)?.hasGivenBirth).toBe(false);
   });
 
   it('does not let an animal be its own parent', () => {
@@ -225,6 +251,7 @@ describe('editing animals', () => {
         breed: null,
         birthDate: null,
         groupName: null,
+        hasGivenBirth: false,
         damId: a.id,
         sireId: null,
         notes: null,

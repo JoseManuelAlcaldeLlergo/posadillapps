@@ -5,6 +5,7 @@ import {
   optionalInteger,
   optionalString,
   requireArray,
+  requireBoolean,
   requireInteger,
   requireIsoDate,
   requireRecord,
@@ -14,7 +15,9 @@ import {
 import type { SyncDatabase } from '@/core/db/types';
 
 import { ELECTRONIC_CODE_PATTERN } from './codes';
+import { getExportSettings, saveExportSettings, type ExportSettings } from './exportSettings';
 import {
+  censusExportSettings,
   censusReadings,
   censusReadingSheep,
   sheep,
@@ -33,7 +36,23 @@ export type CensusBackupData = {
   sheep: Sheep[];
   readings: CensusReading[];
   readingSheep: CensusReadingSheep[];
+  /** Null when never saved, and in version 1 files. */
+  exportSettings: ExportSettings | null;
 };
+
+function parseExportSettings(value: unknown): ExportSettings | null {
+  if (value === undefined || value === null) return null;
+  const row = requireRecord(value, 'exportSettings');
+  const text = (key: keyof ExportSettings) => requireString(row[key], `exportSettings.${key}`);
+  return {
+    operatorCode: optionalString(row.operatorCode, 'exportSettings.operatorCode'),
+    speciesCode: text('speciesCode'),
+    speciesId: text('speciesId'),
+    breedCode: text('breedCode'),
+    identificationType: text('identificationType'),
+    defaultBirthDate: optionalIsoDate(row.defaultBirthDate, 'exportSettings.defaultBirthDate'),
+  };
+}
 
 const BATCH_SIZE = 500;
 
@@ -70,6 +89,9 @@ function parseSheep(value: unknown, path: string): Sheep {
     breed: optionalString(row.breed, `${path}.breed`),
     birthDate: optionalIsoDate(row.birthDate, `${path}.birthDate`),
     groupName: optionalString(row.groupName, `${path}.groupName`),
+    // Not in version 1 files.
+    hasGivenBirth:
+      row.hasGivenBirth === undefined ? false : requireBoolean(row.hasGivenBirth, `${path}.hasGivenBirth`),
     damId: optionalInteger(row.damId, `${path}.damId`),
     sireId: optionalInteger(row.sireId, `${path}.sireId`),
     status: requireOneOf(row.status, SHEEP_STATUSES, `${path}.status`),
@@ -119,7 +141,7 @@ function plural(count: number, one: string, many: string): string {
 }
 
 export const censusBackup = defineModuleBackup<CensusBackupData>({
-  version: 1,
+  version: 2,
 
   export: (db: SyncDatabase) => ({
     sheep: db.select().from(sheep).orderBy(asc(sheep.id)).all(),
@@ -129,10 +151,11 @@ export const censusBackup = defineModuleBackup<CensusBackupData>({
       .from(censusReadingSheep)
       .orderBy(asc(censusReadingSheep.readingId), asc(censusReadingSheep.sheepId))
       .all(),
+    exportSettings: db.select().from(censusExportSettings).get() ? getExportSettings(db) : null,
   }),
 
   parse: (data) => {
-    if (data === undefined) return { sheep: [], readings: [], readingSheep: [] };
+    if (data === undefined) return { sheep: [], readings: [], readingSheep: [], exportSettings: null };
     const root = requireRecord(data, 'census');
     const parsed: CensusBackupData = {
       sheep: requireArray(root.sheep, 'sheep').map((row, i) => parseSheep(row, `sheep[${i}]`)),
@@ -140,6 +163,7 @@ export const censusBackup = defineModuleBackup<CensusBackupData>({
       readingSheep: requireArray(root.readingSheep, 'readingSheep').map((row, i) =>
         parseReadingSheep(row, `readingSheep[${i}]`),
       ),
+      exportSettings: parseExportSettings(root.exportSettings),
     };
     requireUniqueIds(parsed.sheep, 'sheep');
     requireUniqueIds(parsed.readings, 'readings');
@@ -172,6 +196,7 @@ export const censusBackup = defineModuleBackup<CensusBackupData>({
   },
 
   clear: (tx) => {
+    tx.delete(censusExportSettings).run();
     tx.delete(censusReadingSheep).run();
     tx.delete(censusReadings).run();
     tx.delete(sheep).run();
@@ -181,6 +206,7 @@ export const censusBackup = defineModuleBackup<CensusBackupData>({
     insertInBatches(data.sheep, (batch) => tx.insert(sheep).values(batch).run());
     insertInBatches(data.readings, (batch) => tx.insert(censusReadings).values(batch).run());
     insertInBatches(data.readingSheep, (batch) => tx.insert(censusReadingSheep).values(batch).run());
+    if (data.exportSettings) saveExportSettings(tx, data.exportSettings);
   },
 
   summary: (data) =>

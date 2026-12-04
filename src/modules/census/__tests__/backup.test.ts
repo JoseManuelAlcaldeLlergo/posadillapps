@@ -36,6 +36,7 @@ describe('censusBackup', () => {
         breed: 'Merina',
         birthDate: '2026-03-01',
         groupName: null,
+        hasGivenBirth: true,
         damId: dam.id,
         sireId: null,
         notes: null,
@@ -56,7 +57,19 @@ describe('censusBackup', () => {
   });
 
   it('accepts backups made before the census existed', () => {
-    expect(censusBackup.parse(undefined, 1)).toEqual({ sheep: [], readings: [], readingSheep: [] });
+    expect(censusBackup.parse(undefined, 1)).toEqual({ sheep: [], readings: [], readingSheep: [], exportSettings: null });
+  });
+
+  it('reads version 1 files, which had no «ha parido», as not having given birth', () => {
+    const { db, close } = createTestDb();
+    try {
+      importReading(db, { file: parseMicrochipFile('724010000000001'), fileName: 'a.txt', date: '2026-12-04' });
+      const data = JSON.parse(JSON.stringify(censusBackup.export(db)));
+      delete data.sheep[0].hasGivenBirth;
+      expect(censusBackup.parse(data, 1).sheep[0].hasGivenBirth).toBe(false);
+    } finally {
+      close();
+    }
   });
 
   it('rejects an animal whose mother does not exist', () => {

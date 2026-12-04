@@ -19,6 +19,7 @@ Cada animal se identifica por su microchip (ISO 11784/11785): 15 cifras, las 3 p
 | Sexo | Hembra, macho o desconocido (por defecto). |
 | Raza, lote o grupo, notas | Opcionales. |
 | Fecha de nacimiento | Opcional, no futura. |
+| Ha parido | Casilla; por defecto sin marcar. Cuando se registren los partos, se marcará sola. |
 | Madre, padre | Opcionales; se escriben con el código de otro animal del censo. |
 | Estado | Activa, pendiente de revisar o baja. |
 | Alta | Fecha y origen: importación, nacimiento o compra. |
@@ -48,6 +49,26 @@ Conciliación con el censo (`reconciliation.ts`), mostrada antes de confirmar:
 | Errores | Líneas inválidas: no se importan. |
 
 Todo se aplica en una transacción. Cada importación queda en el historial de lecturas con su fecha, el nombre del fichero, los recuentos de cada grupo, errores y duplicados, y los animales leídos (tabla `census_reading_sheep`), que forman el historial de lecturas de cada ficha.
+
+## Exportar el censo
+Genera un `.txt` con el formato del programa oficial del censo (p. ej. `20251102_1911.txt`) y lo comparte con el menú del sistema (correo, WhatsApp, Drive…). Se abre desde el icono de exportar de la cabecera del listado.
+
+- Nombre: fecha y hora de la exportación, `AAAAMMDD_HHMM.txt`. ASCII, separado por `;`, saltos de línea CRLF; la cabecera no acaba en `;` y las filas sí, como los ficheros originales.
+- Filas: los animales activos (y, si se marca, los pendientes de revisar), ordenados por número nacional. Las bajas nunca.
+
+| Columna | Valor |
+| --- | --- |
+| `ID` | Número nacional (12 cifras). |
+| `Iden_elec` | Código ISO 11784 de 64 bits en hexadecimal: bandera de animal, especie (`Espe`) en el campo de información de usuario, país (10 bits) y número nacional (38 bits). |
+| `Pais` | Código de país a 4 cifras (`0724`). |
+| `NumExplo` | Código de explotación (REGA) de la pestaña Explotación; sin él no se exporta. |
+| `FNaci` | Fecha de nacimiento de la ficha o, si no tiene, la fecha por defecto de la exportación. |
+| `FId` | Fecha de identificación, elegida al exportar (por defecto, hoy). |
+| `Espe`, `Espe_ID`, `Raza`, `Tipo_Iden`, `Tec` | Iguales para todos; se editan al exportar y se guardan (`census_export_settings`, incluidos en la copia). Por defecto `04`, `3`, `1`, `02`; `Tec` (código del técnico) es obligatorio. |
+| `Dupli`, `Cr`, `Cebo` | `0`, vacío y `0`. |
+| `Sexo` | `01` macho, `02` hembra; sin sexo indicado se exporta como `02` y se avisa. |
+
+`censusExport.ts` reproduce byte a byte una exportación oficial (test con `__tests__/fixtures/20251102_1911.txt`).
 
 ## Pantallas
 1. **Listado** (pestaña Censo): búsqueda por parte del código electrónico o visual; chips de estado (Activas, Pendientes y Bajas, con recuento las dos últimas; sin ninguno marcado se ven todas); en la barra superior, «Lecturas» (historial) y «Filtros», que abre un panel con sexo, raza y lote (con «Sin raza» / «Sin lote»; raza y lote solo aparecen si algún animal los tiene) y «Sin leer desde hace» más de 1, 3 o 6 meses (incluye los que nunca se han leído), con un número en el icono si hay filtros en uso; recuento de activas flotando abajo a la izquierda y botón flotante «Importar» a la derecha; lista virtualizada; estado vacío con «Importar desde fichero».

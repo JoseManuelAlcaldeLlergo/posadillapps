@@ -1,9 +1,9 @@
-import { router, useFocusEffect, useNavigation } from 'expo-router';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { router, useFocusEffect, useNavigation } from "expo-router";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { FlatList, StyleSheet, View } from "react-native";
 
-import { todayIso } from '@/core/dates';
-import { db } from '@/core/db';
+import { todayIso } from "@/core/dates";
+import { db } from "@/core/db";
 import {
   Button,
   Chip,
@@ -18,49 +18,66 @@ import {
   spacing,
   TextField,
   useThemeColors,
-} from '@/core/ui';
+} from "@/core/ui";
 
-import { ActiveCount } from '../components/ActiveCount';
-import { SheepRow } from '../components/SheepRow';
-import { monthsBefore, NOT_READ_MONTHS } from '../format';
-import { SEX_LABELS } from '../labels';
+import { ActiveCount } from "../components/ActiveCount";
+import { SheepRow } from "../components/SheepRow";
+import { monthsBefore, NOT_READ_MONTHS } from "../format";
+import { SEX_LABELS } from "../labels";
+import { askToMarkUnknownSexAsFemale } from "../markUnknownSex";
 import {
   countByStatus,
+  countUnknownSex,
   listSheep,
   listSheepFilterOptions,
   NO_VALUE,
   type SheepFilterOptions,
   type SheepListItem,
   type TextFilter,
-} from '../repository';
-import { censusSection } from '../section';
-import { SHEEP_SEXES, SHEEP_STATUSES, type SheepSex, type SheepStatus } from '../types';
+} from "../repository";
+import { censusSection } from "../section";
+import {
+  SHEEP_SEXES,
+  SHEEP_STATUSES,
+  type SheepSex,
+  type SheepStatus,
+} from "../types";
 
 const FILTER_LABELS: Record<SheepStatus, string> = {
-  active: 'Activas',
-  pending_review: 'Pendientes',
-  removed: 'Bajas',
+  active: "Activas",
+  pending_review: "Pendientes",
+  removed: "Bajas",
 };
 
 const SEX_FILTER_LABELS: Record<SheepSex, string> = {
-  female: 'Hembras',
-  male: 'Machos',
+  female: "Hembras",
+  male: "Machos",
   unknown: SEX_LABELS.unknown,
 };
 
-const emptyOptions: SheepFilterOptions = { breeds: [], groups: [], withoutBreed: false, withoutGroup: false };
+const emptyOptions: SheepFilterOptions = {
+  breeds: [],
+  groups: [],
+  withoutBreed: false,
+  withoutGroup: false,
+};
 
-const emptyCounts: Record<SheepStatus, number> = { active: 0, pending_review: 0, removed: 0 };
+const emptyCounts: Record<SheepStatus, number> = {
+  active: 0,
+  pending_review: 0,
+  removed: 0,
+};
 
 const openSheep = (id: number) =>
-  router.push({ pathname: '/census/[id]', params: { id: String(id) } });
-const openImport = () => router.push('/census/import');
-const openReadings = () => router.push('/census/readings');
+  router.push({ pathname: "/census/[id]", params: { id: String(id) } });
+const openImport = () => router.push("/census/import");
+const openReadings = () => router.push("/census/readings");
+const openExport = () => router.push("/census/export");
 
 export default function CensusListScreen() {
   const colors = useThemeColors();
   const navigation = useNavigation();
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState("");
   const [status, setStatus] = useState<SheepStatus | null>(null);
   const [animals, setAnimals] = useState<SheepListItem[]>([]);
   const [counts, setCounts] = useState(emptyCounts);
@@ -72,30 +89,37 @@ export default function CensusListScreen() {
   const [options, setOptions] = useState(emptyOptions);
   const listRef = useRef<FlatList<SheepListItem>>(null);
 
-  useFocusEffect(
-    useCallback(() => {
-      setAnimals(
-        listSheep(db, {
-          code: code.trim() || null,
-          status,
-          sex,
-          breed,
-          groupName,
-          notReadSince: notReadMonths ? monthsBefore(todayIso(), notReadMonths) : null,
-        }),
-      );
-      setCounts(countByStatus(db));
-      setOptions(listSheepFilterOptions(db));
-    }, [code, status, sex, breed, groupName, notReadMonths]),
-  );
+  const [unknownSex, setUnknownSex] = useState(0);
+
+  const reload = useCallback(() => {
+    setAnimals(
+      listSheep(db, {
+        code: code.trim() || null,
+        status,
+        sex,
+        breed,
+        groupName,
+        notReadSince: notReadMonths
+          ? monthsBefore(todayIso(), notReadMonths)
+          : null,
+      }),
+    );
+    setCounts(countByStatus(db));
+    setOptions(listSheepFilterOptions(db));
+    setUnknownSex(countUnknownSex(db));
+  }, [code, status, sex, breed, groupName, notReadMonths]);
+  useFocusEffect(reload);
 
   const total = counts.active + counts.pending_review + counts.removed;
-  const activeFilters = [sex, breed, groupName, notReadMonths].filter((value) => value !== null).length;
+  const activeFilters = [sex, breed, groupName, notReadMonths].filter(
+    (value) => value !== null,
+  ).length;
 
   useLayoutEffect(() => {
     const toggleFilters = () => {
       // The panel is at the top of the list: bring it into view.
-      if (!showFilters) listRef.current?.scrollToOffset({ offset: 0, animated: true });
+      if (!showFilters)
+        listRef.current?.scrollToOffset({ offset: 0, animated: true });
       setShowFilters(!showFilters);
     };
     navigation.setOptions({
@@ -103,7 +127,16 @@ export default function CensusListScreen() {
         total > 0
           ? () => (
               <View style={styles.headerActions}>
-                <HeaderIconButton icon="history" label="Lecturas" onPress={openReadings} />
+                <HeaderIconButton
+                  icon="file-export-outline"
+                  label="Exportar"
+                  onPress={openExport}
+                />
+                <HeaderIconButton
+                  icon="history"
+                  label="Lecturas"
+                  onPress={openReadings}
+                />
                 <HeaderIconButton
                   icon="filter-variant"
                   label="Filtros"
@@ -116,7 +149,7 @@ export default function CensusListScreen() {
           : undefined,
     });
   }, [navigation, total, activeFilters, showFilters]);
-  const filtered = code.trim() !== '' || status !== null || activeFilters > 0;
+  const filtered = code.trim() !== "" || status !== null || activeFilters > 0;
   const clearFilters = () => {
     setSex(null);
     setBreed(null);
@@ -142,7 +175,11 @@ export default function CensusListScreen() {
             <Chip
               key={value}
               // Active animals are counted in the floating counter.
-              label={value === 'active' ? FILTER_LABELS[value] : `${FILTER_LABELS[value]} (${counts[value]})`}
+              label={
+                value === "active"
+                  ? FILTER_LABELS[value]
+                  : `${FILTER_LABELS[value]} (${counts[value]})`
+              }
               selected={status === value}
               onPress={() => setStatus(status === value ? null : value)}
               check={false}
@@ -150,9 +187,15 @@ export default function CensusListScreen() {
           ))}
         </ChipRow>
         {showFilters ? (
-          <View style={[styles.panel, { backgroundColor: colors.surfaceContainer }]}>
+          <View
+            style={[styles.panel, { backgroundColor: colors.surfaceContainer }]}
+          >
             <FilterGroup label="Sexo">
-              <Chip label="Todos" selected={sex === null} onPress={() => setSex(null)} />
+              <Chip
+                label="Todos"
+                selected={sex === null}
+                onPress={() => setSex(null)}
+              />
               {SHEEP_SEXES.map((value) => (
                 <Chip
                   key={value}
@@ -162,11 +205,22 @@ export default function CensusListScreen() {
                 />
               ))}
             </FilterGroup>
+            {unknownSex > 0 ? (
+              <Button
+                label={`Marcar las ${unknownSex} sin sexo como hembras`}
+                variant="text"
+                icon="gender-female"
+                onPress={async () => {
+                  if ((await askToMarkUnknownSexAsFemale(unknownSex)) > 0)
+                    reload();
+                }}
+              />
+            ) : null}
             <TextChoices
               label="Raza"
               allLabel="Todas"
               values={options.breeds}
-              withoutLabel={options.withoutBreed ? 'Sin raza' : null}
+              withoutLabel={options.withoutBreed ? "Sin raza" : null}
               value={breed}
               onChange={setBreed}
             />
@@ -174,26 +228,44 @@ export default function CensusListScreen() {
               label="Lote o grupo"
               allLabel="Todos"
               values={options.groups}
-              withoutLabel={options.withoutGroup ? 'Sin lote' : null}
+              withoutLabel={options.withoutGroup ? "Sin lote" : null}
               value={groupName}
               onChange={setGroupName}
             />
             <FilterGroup label="Sin leer desde hace">
-              <Chip label="Cualquiera" selected={notReadMonths === null} onPress={() => setNotReadMonths(null)} />
+              <Chip
+                label="Cualquiera"
+                selected={notReadMonths === null}
+                onPress={() => setNotReadMonths(null)}
+              />
               {NOT_READ_MONTHS.map((months) => (
                 <Chip
                   key={months}
-                  label={months === 1 ? 'Más de 1 mes' : `Más de ${months} meses`}
+                  label={
+                    months === 1 ? "Más de 1 mes" : `Más de ${months} meses`
+                  }
                   selected={notReadMonths === months}
-                  onPress={() => setNotReadMonths(notReadMonths === months ? null : months)}
+                  onPress={() =>
+                    setNotReadMonths(notReadMonths === months ? null : months)
+                  }
                 />
               ))}
             </FilterGroup>
             <View style={styles.panelActions}>
               {activeFilters ? (
-                <Button label="Quitar filtros" variant="text" icon="filter-off-outline" onPress={clearFilters} />
+                <Button
+                  label="Quitar filtros"
+                  variant="text"
+                  icon="filter-off-outline"
+                  onPress={clearFilters}
+                />
               ) : null}
-              <Button label="Cerrar" variant="text" icon="chevron-up" onPress={() => setShowFilters(false)} />
+              <Button
+                label="Cerrar"
+                variant="text"
+                icon="chevron-up"
+                onPress={() => setShowFilters(false)}
+              />
             </View>
           </View>
         ) : null}
@@ -203,14 +275,24 @@ export default function CensusListScreen() {
   return (
     <Screen
       insideTabs
-      fab={total > 0 ? <Fab label="Importar" icon="file-upload-outline" onPress={openImport} /> : null}
+      fab={
+        total > 0 ? (
+          <Fab
+            label="Importar"
+            icon="file-upload-outline"
+            onPress={openImport}
+          />
+        ) : null
+      }
       fabStart={total > 0 ? <ActiveCount count={counts.active} /> : null}
     >
       <FlatList
         ref={listRef}
         data={animals}
         keyExtractor={(animal) => String(animal.id)}
-        renderItem={({ item }) => <SheepRow animal={item} onPress={openSheep} />}
+        renderItem={({ item }) => (
+          <SheepRow animal={item} onPress={openSheep} />
+        )}
         ListHeaderComponent={toolbar}
         ListHeaderComponentStyle={styles.header}
         ItemSeparatorComponent={Separator}
@@ -222,14 +304,21 @@ export default function CensusListScreen() {
         removeClippedSubviews
         ListEmptyComponent={
           filtered ? (
-            <EmptyState icon="filter-off-outline" title="No hay animales con estos filtros" />
+            <EmptyState
+              icon="filter-off-outline"
+              title="No hay animales con estos filtros"
+            />
           ) : (
             <EmptyState
               icon={censusSection.icon}
               tone={colors.category[censusSection.category]}
               title="El censo está vacío"
               message="Importa el fichero .txt del lector de microchips para dar de alta el rebaño."
-              action={{ label: 'Importar desde fichero', icon: 'file-upload-outline', onPress: openImport }}
+              action={{
+                label: "Importar desde fichero",
+                icon: "file-upload-outline",
+                onPress: openImport,
+              }}
             />
           )
         }
@@ -249,11 +338,22 @@ type TextChoicesProps = {
 };
 
 /** Filter by an optional text field: hidden while no animal has a value. */
-function TextChoices({ label, allLabel, values, withoutLabel, value, onChange }: TextChoicesProps) {
+function TextChoices({
+  label,
+  allLabel,
+  values,
+  withoutLabel,
+  value,
+  onChange,
+}: TextChoicesProps) {
   if (values.length === 0) return null;
   return (
     <FilterGroup label={label}>
-      <Chip label={allLabel} selected={value === null} onPress={() => onChange(null)} />
+      <Chip
+        label={allLabel}
+        selected={value === null}
+        onPress={() => onChange(null)}
+      />
       {values.map((option) => (
         <Chip
           key={option}
@@ -283,6 +383,15 @@ const styles = StyleSheet.create({
   panel: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.md },
   list: { padding: spacing.md, paddingBottom: FAB_CLEARANCE, flexGrow: 1 },
   separator: { height: spacing.sm },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingRight: spacing.sm },
-  panelActions: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap' },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    paddingRight: spacing.sm,
+  },
+  panelActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    flexWrap: "wrap",
+  },
 });

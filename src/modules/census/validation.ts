@@ -9,6 +9,7 @@ export type SheepFormValues = {
   breed: string;
   birthDate: string | null;
   groupName: string;
+  hasGivenBirth: boolean;
   /** Code of the mother or father as typed: electronic, national or visual. */
   damCode: string;
   sireCode: string;
@@ -72,6 +73,7 @@ export function validateSheepForm(
       breed: optionalText(values.breed),
       birthDate: values.birthDate,
       groupName: optionalText(values.groupName),
+      hasGivenBirth: values.hasGivenBirth,
       damId,
       sireId,
       notes: values.notes.trim() || null,

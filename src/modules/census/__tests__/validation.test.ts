@@ -5,6 +5,7 @@ const empty: SheepFormValues = {
   breed: '',
   birthDate: null,
   groupName: '',
+  hasGivenBirth: false,
   damCode: '',
   sireCode: '',
   notes: '',
@@ -20,7 +21,7 @@ const TODAY = '2026-12-04';
 describe('validateSheepForm', () => {
   it('turns empty texts into nulls and tidies spaces', () => {
     const result = validateSheepForm(
-      { ...empty, sex: 'female', breed: '  Merina  ', groupName: ' Lote   1 ', notes: ' Cojea ' },
+      { ...empty, sex: 'female', breed: '  Merina  ', groupName: ' Lote   1 ', hasGivenBirth: true, notes: ' Cojea ' },
       3,
       findByCode,
       TODAY,
@@ -32,6 +33,7 @@ describe('validateSheepForm', () => {
         breed: 'Merina',
         birthDate: null,
         groupName: 'Lote 1',
+        hasGivenBirth: true,
         damId: null,
         sireId: null,
         notes: 'Cojea',

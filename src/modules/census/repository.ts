@@ -59,6 +59,7 @@ export type SheepDetailsInput = {
   breed: string | null;
   birthDate: string | null;
   groupName: string | null;
+  hasGivenBirth: boolean;
   damId: number | null;
   sireId: number | null;
   notes: string | null;
@@ -174,6 +175,26 @@ export function updateSheepDetails(db: SyncDatabase, id: number, input: SheepDet
     .set({ ...input, ...touch })
     .where(eq(sheep.id, id))
     .run();
+}
+
+/** Animals whose sex has not been set, removed ones included. */
+export function countUnknownSex(db: SyncDatabase): number {
+  const row = db
+    .select({ count: sql<number>`count(*)` })
+    .from(sheep)
+    .where(eq(sheep.sex, 'unknown'))
+    .get();
+  return row?.count ?? 0;
+}
+
+/** Sets every animal of unknown sex as female, the usual case in the flock. Returns how many changed. */
+export function markUnknownSexAsFemale(db: SyncDatabase): number {
+  return db
+    .update(sheep)
+    .set({ sex: 'female', ...touch })
+    .where(eq(sheep.sex, 'unknown'))
+    .returning({ id: sheep.id })
+    .all().length;
 }
 
 /** Marks the animal as no longer on the farm. */
