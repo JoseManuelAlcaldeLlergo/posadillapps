@@ -62,9 +62,9 @@ Genera un `.txt` con el formato del programa oficial del censo (p. ej. `20251102
 | `Iden_elec` | Código ISO 11784 de 64 bits en hexadecimal: bandera de animal, especie (`Espe`) en el campo de información de usuario, país (10 bits) y número nacional (38 bits). |
 | `Pais` | Código de país a 4 cifras (`0724`). |
 | `NumExplo` | Código de explotación (REGA) de la pestaña Explotación; sin él no se exporta. |
-| `FNaci` | Fecha de nacimiento de la ficha o, si no tiene, la fecha por defecto de la exportación. |
+| `FNaci` | Fecha de nacimiento de la ficha o, si no tiene, la fecha por defecto de la exportación (`2016-10-27`, como el fichero oficial de la explotación). |
 | `FId` | Fecha de identificación, elegida al exportar (por defecto, hoy). |
-| `Espe`, `Espe_ID`, `Raza`, `Tipo_Iden`, `Tec` | Iguales para todos; se editan al exportar y se guardan (`census_export_settings`, incluidos en la copia). Por defecto `04`, `3`, `1`, `02`; `Tec` (código del técnico) es obligatorio. |
+| `Espe`, `Espe_ID`, `Raza`, `Tipo_Iden`, `Tec` | Iguales para todos; se editan al exportar y se guardan (`census_export_settings`, incluidos en la copia). Por defecto, los del fichero oficial de la explotación: `04`, `3`, `1`, `02` y `Tec` `030205842B`. Si se vacía un valor, vuelve al de por defecto. |
 | `Dupli`, `Cr`, `Cebo` | `0`, vacío y `0`. |
 | `Sexo` | `01` macho, `02` hembra; sin sexo indicado se exporta como `02` y se avisa. |
 
