@@ -13,19 +13,24 @@ type Props = {
    * `FAB_CLEARANCE` to their bottom padding so it does not cover the last item.
    */
   fab?: ReactNode;
+  /** Floating element at the bottom left, level with the `Fab` (e.g. a counter). */
+  fabStart?: ReactNode;
   /** Actions always visible at the bottom, e.g. Guardar. */
   footer?: ReactNode;
+  /** Main screen of a tab: the tab bar below already takes the bottom inset. */
+  insideTabs?: boolean;
 };
 
-export function Screen({ children, scroll, fab, footer }: Props) {
+export function Screen({ children, scroll, fab, fabStart, footer, insideTabs }: Props) {
   const colors = useThemeColors();
   const rootRef = useRef<ComponentRef<typeof View>>(null);
   const insets = useSafeAreaInsets();
+  const bottomInset = insideTabs ? 0 : insets.bottom;
   const keyboardPadding = useKeyboardOverlap(rootRef);
   return (
     <SafeAreaView
       // With a footer, the footer takes the bottom inset so its background reaches the edge.
-      edges={footer ? ['left', 'right'] : ['bottom', 'left', 'right']}
+      edges={footer || insideTabs ? ['left', 'right'] : ['bottom', 'left', 'right']}
       style={[styles.root, { backgroundColor: colors.background }]}
     >
       <View ref={rootRef} style={[styles.root, { paddingBottom: keyboardPadding }]}>
@@ -48,7 +53,7 @@ export function Screen({ children, scroll, fab, footer }: Props) {
                 backgroundColor: colors.surface,
                 borderTopColor: colors.outlineVariant,
                 // The keyboard already covers the system navigation bar.
-                paddingBottom: (keyboardPadding ? 0 : insets.bottom) + spacing.sm,
+                paddingBottom: (keyboardPadding ? 0 : bottomInset) + spacing.sm,
               },
             ]}
           >
@@ -56,7 +61,10 @@ export function Screen({ children, scroll, fab, footer }: Props) {
           </View>
         ) : null}
       </View>
-      {fab ? <View style={[styles.fab, { bottom: insets.bottom + spacing.md }]}>{fab}</View> : null}
+      {fabStart ? (
+        <View style={[styles.fabStart, { bottom: bottomInset + spacing.md }]}>{fabStart}</View>
+      ) : null}
+      {fab ? <View style={[styles.fab, { bottom: bottomInset + spacing.md }]}>{fab}</View> : null}
     </SafeAreaView>
   );
 }
@@ -93,4 +101,5 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   fab: { position: 'absolute', right: spacing.md },
+  fabStart: { position: 'absolute', left: spacing.md },
 });

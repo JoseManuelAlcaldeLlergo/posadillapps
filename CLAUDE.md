@@ -20,7 +20,8 @@ App Android modular para registros de una explotación ganadera. Requisitos en @
 - `src/modules/<modulo>/`: un módulo por tipo de registro (esquema, repositorio, pantallas, `tableDefinition.ts`)
 - `src/core/export/`: motor genérico PDF/Excel que recibe una definición de tabla + filas
 - `src/core/db/`: conexión y migraciones
-- `src/modules/registry.ts`: registro central de módulos para la pantalla de inicio
+- `src/modules/registry.ts`: registro central de módulos para la pantalla de inicio (pestaña Documentación)
+- `src/app/(tabs)/`: barra inferior con dos pestañas, Documentación (inicio con los módulos de registro) y Censo (`src/modules/census/`, independiente de los módulos de Documentación y fuera de `registry.ts`)
 - `src/modules/<modulo>/index.ts`: API pública del módulo. Un módulo solo importa de otro a través de su `index.ts`, nunca de sus archivos internos
 - Las dependencias entre módulos van en un único sentido y sin ciclos (p. ej. `feed-entries` → `vehicle-entries`, nunca al revés). El módulo del que se depende no contiene lógica del módulo que lo usa
 - Especificaciones de cada módulo en `docs/modulos/`
