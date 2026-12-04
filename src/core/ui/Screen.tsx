@@ -13,13 +13,15 @@ type Props = {
    * `FAB_CLEARANCE` to their bottom padding so it does not cover the last item.
    */
   fab?: ReactNode;
+  /** Floating element at the bottom left, level with the `Fab` (e.g. a counter). */
+  fabStart?: ReactNode;
   /** Actions always visible at the bottom, e.g. Guardar. */
   footer?: ReactNode;
   /** Main screen of a tab: the tab bar below already takes the bottom inset. */
   insideTabs?: boolean;
 };
 
-export function Screen({ children, scroll, fab, footer, insideTabs }: Props) {
+export function Screen({ children, scroll, fab, fabStart, footer, insideTabs }: Props) {
   const colors = useThemeColors();
   const rootRef = useRef<ComponentRef<typeof View>>(null);
   const insets = useSafeAreaInsets();
@@ -59,6 +61,9 @@ export function Screen({ children, scroll, fab, footer, insideTabs }: Props) {
           </View>
         ) : null}
       </View>
+      {fabStart ? (
+        <View style={[styles.fabStart, { bottom: bottomInset + spacing.md }]}>{fabStart}</View>
+      ) : null}
       {fab ? <View style={[styles.fab, { bottom: bottomInset + spacing.md }]}>{fab}</View> : null}
     </SafeAreaView>
   );
@@ -96,4 +101,5 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   fab: { position: 'absolute', right: spacing.md },
+  fabStart: { position: 'absolute', left: spacing.md },
 });

@@ -1,6 +1,13 @@
-import { countText, lastReadText, sexAndBreed } from '../format';
+import { countText, lastReadText, monthsBefore, sexAndBreed } from '../format';
 
 describe('census format', () => {
+  it('subtracts months, clamping the day to shorter months', () => {
+    expect(monthsBefore('2026-12-04', 1)).toBe('2026-11-04');
+    expect(monthsBefore('2026-02-15', 3)).toBe('2025-11-15');
+    expect(monthsBefore('2027-03-31', 1)).toBe('2027-02-28');
+    expect(monthsBefore('2028-08-31', 6)).toBe('2028-02-29');
+  });
+
   it('joins sex and breed when known', () => {
     expect(sexAndBreed({ sex: 'female', breed: 'Merina' })).toBe('Hembra · Merina');
     expect(sexAndBreed({ sex: 'male', breed: null })).toBe('Macho');

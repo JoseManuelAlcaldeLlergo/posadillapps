@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import type { IconName } from './categories';
 import { elevation, radius, spacing, typography, useThemeColors } from './theme';
 
-const FAB_HEIGHT = 56;
+export const FAB_HEIGHT = 56;
 
 /** Bottom padding a list needs so the FAB does not cover its last item. */
 export const FAB_CLEARANCE = FAB_HEIGHT + spacing.md * 2;

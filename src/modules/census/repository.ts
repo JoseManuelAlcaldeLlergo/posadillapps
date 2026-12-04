@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, inArray, like, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, like, lt, or, sql, type SQL } from 'drizzle-orm';
+import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
 
 import type { SyncDatabase } from '@/core/db/types';
 
@@ -18,6 +19,32 @@ export type SheepFilters = {
   /** Part of the electronic or visual code. */
   code?: string | null;
   status?: SheepStatus | null;
+  sex?: SheepSex | null;
+  /** A breed, or `NO_VALUE` for animals without one. */
+  breed?: TextFilter;
+  /** A lot or group, or `NO_VALUE` for animals without one. */
+  groupName?: TextFilter;
+  /** ISO date: animals never read or last read before it. */
+  notReadSince?: string | null;
+};
+
+/** Filter value for animals with an empty optional text field (breed, group). */
+export const NO_VALUE = { none: true } as const;
+/** A value of an optional text field, `NO_VALUE`, or null for any. */
+export type TextFilter = string | typeof NO_VALUE | null;
+
+function textCondition(column: SQLiteColumn, value: TextFilter | undefined): SQL | undefined {
+  if (value === null || value === undefined) return undefined;
+  return value === NO_VALUE ? isNull(column) : eq(column, value);
+}
+
+/** Values in use for the optional text fields, to offer them as filters. */
+export type SheepFilterOptions = {
+  breeds: string[];
+  groups: string[];
+  /** Whether some animal has no breed / no group: then «Sin raza» / «Sin lote» are offered. */
+  withoutBreed: boolean;
+  withoutGroup: boolean;
 };
 
 /** What the list shows of each animal. */
@@ -63,10 +90,35 @@ export function listSheep(db: SyncDatabase, filters: SheepFilters = {}): SheepLi
       and(
         digits ? like(sheep.electronicCode, `%${digits}%`) : undefined,
         filters.status ? eq(sheep.status, filters.status) : undefined,
+        filters.sex ? eq(sheep.sex, filters.sex) : undefined,
+        textCondition(sheep.breed, filters.breed),
+        textCondition(sheep.groupName, filters.groupName),
+        filters.notReadSince
+          ? or(isNull(sheep.lastReadAt), lt(sheep.lastReadAt, filters.notReadSince))
+          : undefined,
       ),
     )
     .orderBy(asc(sheep.nationalNumber))
     .all();
+}
+
+export function listSheepFilterOptions(db: SyncDatabase): SheepFilterOptions {
+  const distinct = (column: SQLiteColumn) =>
+    db
+      .selectDistinct({ value: column })
+      .from(sheep)
+      .where(isNotNull(column))
+      .orderBy(asc(column))
+      .all()
+      .map((row) => String(row.value));
+  const missing = (column: SQLiteColumn) =>
+    db.select({ id: sheep.id }).from(sheep).where(isNull(column)).limit(1).get() !== undefined;
+  return {
+    breeds: distinct(sheep.breed),
+    groups: distinct(sheep.groupName),
+    withoutBreed: missing(sheep.breed),
+    withoutGroup: missing(sheep.groupName),
+  };
 }
 
 /** Number of animals in each status, including those with none. */

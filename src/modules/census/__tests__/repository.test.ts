@@ -16,6 +16,8 @@ import {
   listReadings,
   listReadingsOfSheep,
   listSheep,
+  listSheepFilterOptions,
+  NO_VALUE,
   previewImport,
   reactivateSheep,
   removeSheep,
@@ -157,6 +159,36 @@ describe('listSheep', () => {
     expect(listSheep(db, { status: 'removed' }).map((row) => row.id)).toEqual([first.id]);
     expect(listSheep(db, { status: 'active' })).toHaveLength(2);
     expect(countByStatus(db)).toEqual({ active: 2, pending_review: 0, removed: 1 });
+  });
+
+  it('filters by sex, breed and group, including animals without them', () => {
+    const [a, b] = ['724010022935095', '724010022935096'].map((code) => findSheepByCode(db, code)!);
+    const details = { birthDate: null, damId: null, sireId: null, notes: null };
+    updateSheepDetails(db, a.id, { ...details, sex: 'female', breed: 'Merina', groupName: 'Lote 1' });
+    updateSheepDetails(db, b.id, { ...details, sex: 'male', breed: 'Merina', groupName: null });
+
+    expect(listSheep(db, { sex: 'female' }).map((row) => row.id)).toEqual([a.id]);
+    expect(listSheep(db, { sex: 'unknown' })).toHaveLength(1);
+    expect(listSheep(db, { breed: 'Merina' })).toHaveLength(2);
+    expect(listSheep(db, { breed: NO_VALUE })).toHaveLength(1);
+    expect(listSheep(db, { groupName: 'Lote 1' }).map((row) => row.id)).toEqual([a.id]);
+    expect(listSheep(db, { groupName: NO_VALUE })).toHaveLength(2);
+    expect(listSheep(db, { sex: 'male', groupName: NO_VALUE }).map((row) => row.id)).toEqual([b.id]);
+    expect(listSheepFilterOptions(db)).toEqual({
+      breeds: ['Merina'],
+      groups: ['Lote 1'],
+      withoutBreed: true,
+      withoutGroup: true,
+    });
+  });
+
+  it('filters animals not read since a date', () => {
+    importCodes(['724010022935095'], '2027-03-01');
+    expect(listSheep(db, { notReadSince: '2027-02-01' }).map((row) => row.electronicCode)).toEqual([
+      '724010022935096',
+      '724240130116215',
+    ]);
+    expect(listSheep(db, { notReadSince: '2026-12-04' })).toHaveLength(0);
   });
 
   it('orders by national number', () => {

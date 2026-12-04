@@ -106,13 +106,14 @@ En un `TextInput` se anula el `lineHeight` (desplaza el texto y el cursor en And
 ## 6. Componentes de `src/core/ui/`
 
 ### Estructura de pantalla
-- **`Screen`**: fondo y área segura. `scroll` para formularios. `fab` coloca un `Fab` abajo a la derecha. `footer` añade la barra fija de abajo. Aparta el contenido y la barra del teclado (Android edge-to-edge no encoge la ventana).
+- **`Screen`**: fondo y área segura. `scroll` para formularios. `fab` coloca un `Fab` abajo a la derecha; `fabStart`, un elemento flotante abajo a la izquierda a su altura (p. ej. el recuento de activas del censo). `footer` añade la barra fija de abajo. Aparta el contenido y la barra del teclado (Android edge-to-edge no encoge la ventana).
 - **`SectionHeader`**: encabezado de grupo (categoría en el inicio, mes o año en un listado).
 - **Barra de pestañas** (`src/app/(tabs)/_layout.tsx`): Documentación (`file-document-multiple`) y Censo (`sheep`), sobre `surfaceContainer`, 80 dp + zona segura; la pestaña activa lleva su icono sobre una píldora `primaryContainer` (`TabBarIcon`). La pantalla principal de cada pestaña usa `Screen insideTabs` (la barra ya ocupa la zona segura inferior); el resto de pantallas se abre encima, a pantalla completa, sin la barra.
 
 ### Acciones
 - **`Button`** — variantes: `filled` (acción principal, una por pantalla), `tonal` (secundaria destacada: «Guardar y añadir otro», «Compartir PDF»), `outlined` (secundaria), `text`, `dangerText` (borrar al final de un formulario), `danger` (acción destructiva que debe destacar, p. ej. «Deshacer la última restauración»; borrados en línea). Prop `icon` opcional.
 - **`Fab`**: acción principal de un listado («+ Nueva entrada»). Se pasa a `Screen` por `fab`, y la lista añade `FAB_CLEARANCE` a su `paddingBottom`.
+- **`HeaderIconButton`**: acción con icono en la barra superior (`headerRight`), de 48×48, con `accessibilityLabel` obligatorio, `badge` (número, p. ej. filtros en uso) y `selected` (panel abierto). Para pantallas con poco sitio encima de la lista, como el censo («Lecturas» y «Filtros»).
 - **`ActionChip`**: acción secundaria con icono («Exportar», «Proveedores», «Repetir», «Subir»/«Bajar»).
 - **`Chip`**: elección o filtro; seleccionado, tonal y con ✓ (`check={false}` en filas cortas que deben caber en una línea, como los periodos predefinidos). `ChipRow` los agrupa.
 

@@ -1,26 +1,40 @@
 import { router, useFocusEffect, useNavigation } from 'expo-router';
-import { useCallback, useLayoutEffect, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { FlatList, StyleSheet, View } from 'react-native';
 
+import { todayIso } from '@/core/dates';
 import { db } from '@/core/db';
 import {
-  ActionChip,
+  Button,
   Chip,
+  ChipRow,
   EmptyState,
+  FilterGroup,
   Fab,
   FAB_CLEARANCE,
+  HeaderIconButton,
+  radius,
   Screen,
   spacing,
   TextField,
-  typography,
   useThemeColors,
 } from '@/core/ui';
 
+import { ActiveCount } from '../components/ActiveCount';
 import { SheepRow } from '../components/SheepRow';
-import { countText } from '../format';
-import { countByStatus, listSheep, type SheepListItem } from '../repository';
+import { monthsBefore, NOT_READ_MONTHS } from '../format';
+import { SEX_LABELS } from '../labels';
+import {
+  countByStatus,
+  listSheep,
+  listSheepFilterOptions,
+  NO_VALUE,
+  type SheepFilterOptions,
+  type SheepListItem,
+  type TextFilter,
+} from '../repository';
 import { censusSection } from '../section';
-import { SHEEP_STATUSES, type SheepStatus } from '../types';
+import { SHEEP_SEXES, SHEEP_STATUSES, type SheepSex, type SheepStatus } from '../types';
 
 const FILTER_LABELS: Record<SheepStatus, string> = {
   active: 'Activas',
@@ -28,11 +42,20 @@ const FILTER_LABELS: Record<SheepStatus, string> = {
   removed: 'Bajas',
 };
 
+const SEX_FILTER_LABELS: Record<SheepSex, string> = {
+  female: 'Hembras',
+  male: 'Machos',
+  unknown: SEX_LABELS.unknown,
+};
+
+const emptyOptions: SheepFilterOptions = { breeds: [], groups: [], withoutBreed: false, withoutGroup: false };
+
 const emptyCounts: Record<SheepStatus, number> = { active: 0, pending_review: 0, removed: 0 };
 
 const openSheep = (id: number) =>
   router.push({ pathname: '/census/[id]', params: { id: String(id) } });
 const openImport = () => router.push('/census/import');
+const openReadings = () => router.push('/census/readings');
 
 export default function CensusListScreen() {
   const colors = useThemeColors();
@@ -41,80 +64,155 @@ export default function CensusListScreen() {
   const [status, setStatus] = useState<SheepStatus | null>(null);
   const [animals, setAnimals] = useState<SheepListItem[]>([]);
   const [counts, setCounts] = useState(emptyCounts);
+  const [showFilters, setShowFilters] = useState(false);
+  const [sex, setSex] = useState<SheepSex | null>(null);
+  const [breed, setBreed] = useState<TextFilter>(null);
+  const [groupName, setGroupName] = useState<TextFilter>(null);
+  const [notReadMonths, setNotReadMonths] = useState<number | null>(null);
+  const [options, setOptions] = useState(emptyOptions);
+  const listRef = useRef<FlatList<SheepListItem>>(null);
 
   useFocusEffect(
     useCallback(() => {
-      setAnimals(listSheep(db, { code: code.trim() || null, status }));
+      setAnimals(
+        listSheep(db, {
+          code: code.trim() || null,
+          status,
+          sex,
+          breed,
+          groupName,
+          notReadSince: notReadMonths ? monthsBefore(todayIso(), notReadMonths) : null,
+        }),
+      );
       setCounts(countByStatus(db));
-    }, [code, status]),
+      setOptions(listSheepFilterOptions(db));
+    }, [code, status, sex, breed, groupName, notReadMonths]),
   );
 
-  // Active animals in the header, always in sight.
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <Text
-          accessibilityLabel={countText(counts.active, 'animal activo', 'animales activos')}
-          style={[typography.number, styles.headerCount, { color: colors.text }]}
-        >
-          {countText(counts.active, 'activa', 'activas')}
-        </Text>
-      ),
-    });
-  }, [navigation, counts.active, colors.text]);
-
   const total = counts.active + counts.pending_review + counts.removed;
-  const filtered = code.trim() !== '' || status !== null;
+  const activeFilters = [sex, breed, groupName, notReadMonths].filter((value) => value !== null).length;
+
+  useLayoutEffect(() => {
+    const toggleFilters = () => {
+      // The panel is at the top of the list: bring it into view.
+      if (!showFilters) listRef.current?.scrollToOffset({ offset: 0, animated: true });
+      setShowFilters(!showFilters);
+    };
+    navigation.setOptions({
+      headerRight:
+        total > 0
+          ? () => (
+              <View style={styles.headerActions}>
+                <HeaderIconButton icon="history" label="Lecturas" onPress={openReadings} />
+                <HeaderIconButton
+                  icon="filter-variant"
+                  label="Filtros"
+                  onPress={toggleFilters}
+                  badge={activeFilters}
+                  selected={showFilters}
+                />
+              </View>
+            )
+          : undefined,
+    });
+  }, [navigation, total, activeFilters, showFilters]);
+  const filtered = code.trim() !== '' || status !== null || activeFilters > 0;
+  const clearFilters = () => {
+    setSex(null);
+    setBreed(null);
+    setGroupName(null);
+    setNotReadMonths(null);
+  };
+
+  const toolbar =
+    total > 0 ? (
+      <View style={styles.toolbar}>
+        <TextField
+          label="Buscar por código"
+          value={code}
+          onChangeText={setCode}
+          placeholder="Parte del código electrónico o del crotal"
+          keyboardType="default"
+          autoCapitalize="characters"
+          autoCorrect={false}
+          icon="magnify"
+        />
+        <ChipRow>
+          {SHEEP_STATUSES.map((value) => (
+            <Chip
+              key={value}
+              // Active animals are counted in the floating counter.
+              label={value === 'active' ? FILTER_LABELS[value] : `${FILTER_LABELS[value]} (${counts[value]})`}
+              selected={status === value}
+              onPress={() => setStatus(status === value ? null : value)}
+              check={false}
+            />
+          ))}
+        </ChipRow>
+        {showFilters ? (
+          <View style={[styles.panel, { backgroundColor: colors.surfaceContainer }]}>
+            <FilterGroup label="Sexo">
+              <Chip label="Todos" selected={sex === null} onPress={() => setSex(null)} />
+              {SHEEP_SEXES.map((value) => (
+                <Chip
+                  key={value}
+                  label={SEX_FILTER_LABELS[value]}
+                  selected={sex === value}
+                  onPress={() => setSex(sex === value ? null : value)}
+                />
+              ))}
+            </FilterGroup>
+            <TextChoices
+              label="Raza"
+              allLabel="Todas"
+              values={options.breeds}
+              withoutLabel={options.withoutBreed ? 'Sin raza' : null}
+              value={breed}
+              onChange={setBreed}
+            />
+            <TextChoices
+              label="Lote o grupo"
+              allLabel="Todos"
+              values={options.groups}
+              withoutLabel={options.withoutGroup ? 'Sin lote' : null}
+              value={groupName}
+              onChange={setGroupName}
+            />
+            <FilterGroup label="Sin leer desde hace">
+              <Chip label="Cualquiera" selected={notReadMonths === null} onPress={() => setNotReadMonths(null)} />
+              {NOT_READ_MONTHS.map((months) => (
+                <Chip
+                  key={months}
+                  label={months === 1 ? 'Más de 1 mes' : `Más de ${months} meses`}
+                  selected={notReadMonths === months}
+                  onPress={() => setNotReadMonths(notReadMonths === months ? null : months)}
+                />
+              ))}
+            </FilterGroup>
+            <View style={styles.panelActions}>
+              {activeFilters ? (
+                <Button label="Quitar filtros" variant="text" icon="filter-off-outline" onPress={clearFilters} />
+              ) : null}
+              <Button label="Cerrar" variant="text" icon="chevron-up" onPress={() => setShowFilters(false)} />
+            </View>
+          </View>
+        ) : null}
+      </View>
+    ) : undefined;
 
   return (
     <Screen
       insideTabs
       fab={total > 0 ? <Fab label="Importar" icon="file-upload-outline" onPress={openImport} /> : null}
+      fabStart={total > 0 ? <ActiveCount count={counts.active} /> : null}
     >
-      {total > 0 ? (
-        <View style={styles.toolbar}>
-          <View style={styles.search}>
-            <TextField
-              label="Buscar por código"
-              value={code}
-              onChangeText={setCode}
-              placeholder="Parte del código electrónico o del crotal"
-              keyboardType="default"
-              autoCapitalize="characters"
-              autoCorrect={false}
-              icon="magnify"
-            />
-          </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.chips}
-          >
-            <ActionChip label="Lecturas" icon="history" onPress={() => router.push('/census/readings')} />
-            <View style={[styles.chipDivider, { backgroundColor: colors.outlineVariant }]} />
-            <Chip
-              label={`Todas (${total})`}
-              selected={status === null}
-              onPress={() => setStatus(null)}
-              check={false}
-            />
-            {SHEEP_STATUSES.map((value) => (
-              <Chip
-                key={value}
-                label={`${FILTER_LABELS[value]} (${counts[value]})`}
-                selected={status === value}
-                onPress={() => setStatus(status === value ? null : value)}
-                check={false}
-              />
-            ))}
-          </ScrollView>
-        </View>
-      ) : null}
       <FlatList
+        ref={listRef}
         data={animals}
         keyExtractor={(animal) => String(animal.id)}
         renderItem={({ item }) => <SheepRow animal={item} onPress={openSheep} />}
+        ListHeaderComponent={toolbar}
+        ListHeaderComponentStyle={styles.header}
         ItemSeparatorComponent={Separator}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
@@ -140,17 +238,51 @@ export default function CensusListScreen() {
   );
 }
 
+type TextChoicesProps = {
+  label: string;
+  allLabel: string;
+  values: string[];
+  /** Label of the «without a value» choice; null when every animal has one. */
+  withoutLabel: string | null;
+  value: TextFilter;
+  onChange: (value: TextFilter) => void;
+};
+
+/** Filter by an optional text field: hidden while no animal has a value. */
+function TextChoices({ label, allLabel, values, withoutLabel, value, onChange }: TextChoicesProps) {
+  if (values.length === 0) return null;
+  return (
+    <FilterGroup label={label}>
+      <Chip label={allLabel} selected={value === null} onPress={() => onChange(null)} />
+      {values.map((option) => (
+        <Chip
+          key={option}
+          label={option}
+          selected={value === option}
+          onPress={() => onChange(value === option ? null : option)}
+        />
+      ))}
+      {withoutLabel ? (
+        <Chip
+          label={withoutLabel}
+          selected={value === NO_VALUE}
+          onPress={() => onChange(value === NO_VALUE ? null : NO_VALUE)}
+        />
+      ) : null}
+    </FilterGroup>
+  );
+}
+
 function Separator() {
   return <View style={styles.separator} />;
 }
 
 const styles = StyleSheet.create({
-  toolbar: { paddingTop: spacing.md, gap: spacing.sm },
-  search: { paddingHorizontal: spacing.md },
-  // Vertical padding keeps the chips' enlarged touch area inside the scroll view.
-  chips: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, gap: spacing.sm, alignItems: 'center' },
-  chipDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', marginVertical: spacing.sm },
-  list: { padding: spacing.md, paddingTop: spacing.sm, paddingBottom: FAB_CLEARANCE, flexGrow: 1 },
+  toolbar: { gap: spacing.md },
+  header: { marginBottom: spacing.md },
+  panel: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.md },
+  list: { padding: spacing.md, paddingBottom: FAB_CLEARANCE, flexGrow: 1 },
   separator: { height: spacing.sm },
-  headerCount: { paddingHorizontal: spacing.md },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingRight: spacing.sm },
+  panelActions: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap' },
 });

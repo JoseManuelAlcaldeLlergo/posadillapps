@@ -50,7 +50,7 @@ Conciliación con el censo (`reconciliation.ts`), mostrada antes de confirmar:
 Todo se aplica en una transacción. Cada importación queda en el historial de lecturas con su fecha, el nombre del fichero, los recuentos de cada grupo, errores y duplicados, y los animales leídos (tabla `census_reading_sheep`), que forman el historial de lecturas de cada ficha.
 
 ## Pantallas
-1. **Listado** (pestaña Censo): animales activos en la cabecera; búsqueda por parte del código electrónico o visual; filtros por estado con recuentos; lista virtualizada; estado vacío con «Importar desde fichero»; botón flotante «Importar».
+1. **Listado** (pestaña Censo): búsqueda por parte del código electrónico o visual; chips de estado (Activas, Pendientes y Bajas, con recuento las dos últimas; sin ninguno marcado se ven todas); en la barra superior, «Lecturas» (historial) y «Filtros», que abre un panel con sexo, raza y lote (con «Sin raza» / «Sin lote»; raza y lote solo aparecen si algún animal los tiene) y «Sin leer desde hace» más de 1, 3 o 6 meses (incluye los que nunca se han leído), con un número en el icono si hay filtros en uso; recuento de activas flotando abajo a la izquierda y botón flotante «Importar» a la derecha; lista virtualizada; estado vacío con «Importar desde fichero».
 2. **Importar**: selector del fichero, fecha de lectura, resumen por grupos (cada uno se despliega con sus códigos), Confirmar / Cancelar.
 3. **Ficha**: identificación y estado; editar datos; dar de baja con fecha y causa; reactivar (pendientes que siguen en la explotación o bajas por error); historial de lecturas.
 4. **Historial de lecturas**: lecturas anteriores con su resumen.
