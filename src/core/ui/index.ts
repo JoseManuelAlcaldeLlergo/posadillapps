@@ -28,6 +28,7 @@ export { SectionHeader } from './SectionHeader';
 export { SegmentedControl } from './SegmentedControl';
 export { SelectField, type SelectOption } from './SelectField';
 export { SuggestionChips } from './SuggestionChips';
+export { TabBarIcon } from './TabBarIcon';
 export { TableExportScreen } from './TableExportScreen';
 export { TextField } from './TextField';
 export { elevation, radius, spacing, typography, useThemeColors, type ThemeColors } from './theme';

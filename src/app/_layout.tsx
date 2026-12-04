@@ -5,10 +5,11 @@ import { useEffect } from 'react';
 
 import { DatabaseProvider } from '@/core/db';
 import { settingsEntries } from '@/core/settingsEntries';
-import { AppHeaderTitle, categoryForRoute, useThemeColors } from '@/core/ui';
+import { categoryForRoute, useThemeColors } from '@/core/ui';
+import { censusSection } from '@/modules/census';
 import { modules } from '@/modules/registry';
 
-const headerEntries = [...modules, ...settingsEntries];
+const headerEntries = [...modules, censusSection, ...settingsEntries];
 
 export default function RootLayout() {
   const colors = useThemeColors();
@@ -23,7 +24,7 @@ export default function RootLayout() {
       <StatusBar style="auto" />
       <Stack
         screenOptions={({ route }) => {
-          // Screens of a module take its category color; the home screen blends with the background.
+          // Screens of a module take its category color; others blend with the background.
           const category = categoryForRoute(route.name, headerEntries);
           return {
             headerStyle: {
@@ -35,13 +36,8 @@ export default function RootLayout() {
           };
         }}
       >
-        <Stack.Screen
-          name="index"
-          options={{
-            title: 'PosadillApps',
-            headerTitle: ({ children }) => <AppHeaderTitle title={children} />,
-          }}
-        />
+        {/* The two tabs draw their own headers; other screens open over them. */}
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       </Stack>
     </DatabaseProvider>
   );

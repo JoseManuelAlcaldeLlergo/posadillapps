@@ -69,6 +69,7 @@ Cada módulo pertenece a una categoría. La categoría aporta un `accent` (icono
 | Alimentación (`feed`) — ámbar | `#875000` | `#FBEBD0` | `#F2B866` | `#3A2A12` |
 | Bioseguridad (`biosecurity`) — azul | `#1F5FA8` | `#DCE8F7` | `#9CC3F0` | `#172A40` |
 | Higiene (`hygiene`) — verde azulado | `#00695D` | `#D3EEEA` | `#7FD3C6` | `#12302C` |
+| Ganadería (`livestock`) — tierra | `#8A4B2A` | `#F7E4D9` | `#F0B393` | `#3D2318` |
 | Configuración (`settings`) — gris pizarra | `#4A616C` | `#E3E8EB` | `#B0BEC5` | `#263035` |
 
 Contraste de cada `accent` sobre su `container` y sobre `surfaceContainer`: ≥ 5.19 en claro y ≥ 7.08 en oscuro. `text` sobre cualquier `container`: ≥ 13.44 en claro y ≥ 11.31 en oscuro.
@@ -107,6 +108,7 @@ En un `TextInput` se anula el `lineHeight` (desplaza el texto y el cursor en And
 ### Estructura de pantalla
 - **`Screen`**: fondo y área segura. `scroll` para formularios. `fab` coloca un `Fab` abajo a la derecha. `footer` añade la barra fija de abajo. Aparta el contenido y la barra del teclado (Android edge-to-edge no encoge la ventana).
 - **`SectionHeader`**: encabezado de grupo (categoría en el inicio, mes o año en un listado).
+- **Barra de pestañas** (`src/app/(tabs)/_layout.tsx`): Documentación (`file-document-multiple`) y Censo (`sheep`), sobre `surfaceContainer`, 80 dp + zona segura; la pestaña activa lleva su icono sobre una píldora `primaryContainer` (`TabBarIcon`). La pantalla principal de cada pestaña usa `Screen insideTabs` (la barra ya ocupa la zona segura inferior); el resto de pantallas se abre encima, a pantalla completa, sin la barra.
 
 ### Acciones
 - **`Button`** — variantes: `filled` (acción principal, una por pantalla), `tonal` (secundaria destacada: «Guardar y añadir otro», «Compartir PDF»), `outlined` (secundaria), `text`, `dangerText` (borrar al final de un formulario), `danger` (acción destructiva que debe destacar, p. ej. «Deshacer la última restauración»; borrados en línea). Prop `icon` opcional.
@@ -170,6 +172,7 @@ Tipar los nombres con `IconName` (exportado por `src/core/ui`) para que TypeScri
 | Limpieza de vehículos (`vehicle-cleaning`) | Bioseguridad | `car-wash` |
 | Higiene personal (`personal-hygiene`) | Higiene | `hand-wash` |
 | Limpieza y desinfección (`cleaning-disinfection`) | Higiene | `spray-bottle` |
+| Censo ovino (`census`, pestaña propia) | Ganadería | `sheep` |
 | Ajustes de la explotación | Configuración | `barn` |
 | Copia de seguridad | Configuración | `backup-restore` |
 
@@ -195,6 +198,7 @@ Tipar los nombres con `IconName` (exportado por `src/core/ui`) para que TypeScri
 | Seleccionado | `check` |
 | Sin resultados con filtros | `filter-off-outline` |
 | Compartir copia / Elegir archivo / Deshacer | `share-variant-outline` / `file-upload-outline` / `undo-variant` |
+| Importar lectura / Historial / Buscar | `file-upload-outline` / `history` / `magnify` |
 | Avisos | `information-outline`, `check-circle-outline`, `alert-outline`, `alert-circle-outline` (los pone `Notice`) |
 
 ## 9. Al crear o modificar un módulo

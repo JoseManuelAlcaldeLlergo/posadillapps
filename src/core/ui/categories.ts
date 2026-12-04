@@ -6,15 +6,16 @@ import type { ComponentProps } from 'react';
 export type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 /** Home screen category. Each one has its own colors in the theme. */
-export type Category = 'feed' | 'biosecurity' | 'hygiene' | 'settings';
+export type Category = 'feed' | 'biosecurity' | 'hygiene' | 'livestock' | 'settings';
 
 /** Home screen order: settings always last. */
-export const categoryOrder: readonly Category[] = ['feed', 'biosecurity', 'hygiene', 'settings'];
+export const categoryOrder: readonly Category[] = ['feed', 'biosecurity', 'hygiene', 'livestock', 'settings'];
 
 export const categoryLabels: Record<Category, string> = {
   feed: 'Alimentación',
   biosecurity: 'Bioseguridad',
   hygiene: 'Higiene',
+  livestock: 'Ganadería',
   settings: 'Configuración',
 };
 

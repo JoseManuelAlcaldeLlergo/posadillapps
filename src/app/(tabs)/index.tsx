@@ -44,7 +44,7 @@ function SettingsRow({ entry }: { entry: HomeEntry }) {
 export default function HomeScreen() {
   const colors = useThemeColors();
   return (
-    <Screen>
+    <Screen insideTabs>
       <SectionList
         sections={sections}
         keyExtractor={(entry) => entry.id}

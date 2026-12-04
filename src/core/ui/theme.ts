@@ -42,6 +42,7 @@ const light = {
     feed: { accent: '#875000', container: '#FBEBD0' },
     biosecurity: { accent: '#1F5FA8', container: '#DCE8F7' },
     hygiene: { accent: '#00695D', container: '#D3EEEA' },
+    livestock: { accent: '#8A4B2A', container: '#F7E4D9' },
     settings: { accent: '#4A616C', container: '#E3E8EB' },
   } satisfies Record<Category, CategoryColors>,
 };
@@ -73,6 +74,7 @@ const dark: typeof light = {
     feed: { accent: '#F2B866', container: '#3A2A12' },
     biosecurity: { accent: '#9CC3F0', container: '#172A40' },
     hygiene: { accent: '#7FD3C6', container: '#12302C' },
+    livestock: { accent: '#F0B393', container: '#3D2318' },
     settings: { accent: '#B0BEC5', container: '#263035' },
   },
 };
