@@ -39,6 +39,19 @@ describe('export settings', () => {
     expect(getExportSettings(db)).toEqual(saved);
   });
 
+  it('uses the values of the official file by default, also when emptied', () => {
+    expect(DEFAULT_EXPORT_SETTINGS).toEqual({
+      operatorCode: '030205842B',
+      speciesCode: '04',
+      speciesId: '3',
+      breedCode: '1',
+      identificationType: '02',
+      defaultBirthDate: '2016-10-27',
+    });
+    const saved = saveExportSettings(db, { ...DEFAULT_EXPORT_SETTINGS, operatorCode: ' ', defaultBirthDate: null });
+    expect(saved).toEqual(DEFAULT_EXPORT_SETTINGS);
+  });
+
   it('travel in the census backup', () => {
     saveExportSettings(db, { ...DEFAULT_EXPORT_SETTINGS, operatorCode: 'TEC1', breedCode: '7' });
     const data = censusBackup.parse(JSON.parse(JSON.stringify(censusBackup.export(db))), 2);

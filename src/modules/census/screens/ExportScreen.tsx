@@ -183,12 +183,11 @@ export default function ExportScreen() {
       />
       <View style={styles.group}>
         <DateField
-          label={`Fecha de nacimiento por defecto (FNaci)${withoutBirthDate === 0 ? " (opcional)" : ""}`}
+          label="Fecha de nacimiento por defecto (FNaci)"
           value={settings.defaultBirthDate}
           onChange={(defaultBirthDate) =>
             setSettings((current) => ({ ...current, defaultBirthDate }))
           }
-          clearable
         />
         <Text style={[typography.caption, { color: colors.textMuted }]}>
           {withoutBirthDate > 0
