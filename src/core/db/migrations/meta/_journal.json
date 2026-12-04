@@ -71,6 +71,20 @@
       "when": 1796408326396,
       "tag": "0009_farm_profile",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796410324039,
+      "tag": "0010_sheep_has_given_birth",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796411029394,
+      "tag": "0011_census_export_settings",
+      "breakpoints": true
     }
   ]
 }

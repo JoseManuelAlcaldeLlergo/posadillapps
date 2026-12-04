@@ -11,6 +11,8 @@ import m0006 from './0006_cleaning_disinfection.sql';
 import m0007 from './0007_vehicle_cleaning.sql';
 import m0008 from './0008_census.sql';
 import m0009 from './0009_farm_profile.sql';
+import m0010 from './0010_sheep_has_given_birth.sql';
+import m0011 from './0011_census_export_settings.sql';
 
   export default {
     journal,
@@ -24,7 +26,9 @@ m0005,
 m0006,
 m0007,
 m0008,
-m0009
+m0009,
+m0010,
+m0011
     }
   }
   

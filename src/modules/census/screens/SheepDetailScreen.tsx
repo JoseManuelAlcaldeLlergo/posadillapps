@@ -8,6 +8,7 @@ import { formatDate } from '@/core/export/format';
 import {
   Button,
   CenteredMessage,
+  Checkbox,
   confirmAsync,
   DateBadge,
   DateField,
@@ -55,6 +56,7 @@ function formValues(animal: Sheep): SheepFormValues {
     breed: animal.breed ?? '',
     birthDate: animal.birthDate,
     groupName: animal.groupName ?? '',
+    hasGivenBirth: animal.hasGivenBirth,
     damCode: parentCode(animal.damId),
     sireCode: parentCode(animal.sireId),
     notes: animal.notes ?? '',
@@ -210,6 +212,11 @@ export default function SheepDetailScreen({ sheepId }: Props) {
         onChange={(birthDate) => change({ birthDate })}
         error={errors.birthDate}
         clearable
+      />
+      <Checkbox
+        label="Ha parido"
+        checked={values.hasGivenBirth}
+        onChange={(hasGivenBirth) => change({ hasGivenBirth })}
       />
       <TextField
         label="Lote o grupo"

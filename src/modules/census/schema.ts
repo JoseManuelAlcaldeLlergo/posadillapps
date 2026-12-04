@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   type AnySQLiteColumn,
+  check,
   index,
   integer,
   primaryKey,
@@ -38,6 +39,8 @@ export const sheep = sqliteTable(
     /** ISO `YYYY-MM-DD` */
     birthDate: text('birth_date'),
     groupName: text('group_name'),
+    /** Has given birth at least once. Set by hand for now; births will set it in the future. */
+    hasGivenBirth: integer('has_given_birth', { mode: 'boolean' }).notNull().default(false),
     damId: integer('dam_id').references((): AnySQLiteColumn => sheep.id, { onDelete: 'set null' }),
     sireId: integer('sire_id').references((): AnySQLiteColumn => sheep.id, { onDelete: 'set null' }),
     status: text('status', { enum: SHEEP_STATUSES }).notNull().default('active'),
@@ -95,6 +98,32 @@ export const censusReadingSheep = sqliteTable(
   ],
 );
 
+/**
+ * Values of the census export file (the format of the official census
+ * software) that are the same for every animal. A single row with `id = 1`.
+ */
+export const censusExportSettings = sqliteTable(
+  'census_export_settings',
+  {
+    id: integer('id').primaryKey(),
+    /** `Tec` column: code of the identification operator. */
+    operatorCode: text('operator_code'),
+    /** `Espe` column: species code, also encoded in `Iden_elec`. `04` is sheep. */
+    speciesCode: text('species_code').notNull().default('04'),
+    /** `Espe_ID` column. */
+    speciesId: text('species_id').notNull().default('3'),
+    /** `Raza` column, for every animal. */
+    breedCode: text('breed_code').notNull().default('1'),
+    /** `Tipo_Iden` column. */
+    identificationType: text('identification_type').notNull().default('02'),
+    /** ISO `YYYY-MM-DD`: `FNaci` for animals without a birth date. */
+    defaultBirthDate: text('default_birth_date'),
+    updatedAt: text('updated_at').notNull().default(now),
+  },
+  (table) => [check('census_export_settings_single_row', sql`${table.id} = 1`)],
+);
+
 export type Sheep = typeof sheep.$inferSelect;
 export type CensusReading = typeof censusReadings.$inferSelect;
 export type CensusReadingSheep = typeof censusReadingSheep.$inferSelect;
+export type CensusExportSettings = typeof censusExportSettings.$inferSelect;

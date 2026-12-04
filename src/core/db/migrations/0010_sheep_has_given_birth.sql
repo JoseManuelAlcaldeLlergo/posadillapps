@@ -1,0 +1,1 @@
+ALTER TABLE `sheep` ADD `has_given_birth` integer DEFAULT false NOT NULL;
