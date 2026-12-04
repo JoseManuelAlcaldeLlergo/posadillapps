@@ -4,7 +4,7 @@
 
 App Android para gestionar los registros de una explotación ganadera desde el móvil. Se construye por módulos: cada módulo es un tipo de registro (una tabla) con su formulario, su listado y su exportación. La v1 incluye cinco módulos: **Entradas de alimentos**, **Entrada de vehículos**, **Higiene personal**, **Limpieza y desinfección** y **Limpieza de vehículos**. Los módulos con especificación propia se detallan en `docs/modulos/`.
 
-La app tiene dos pestañas en una barra inferior: **Documentación**, con esos registros, y **Censo**, con el censo del ganado ovino ([modulos/censo.md](modulos/censo.md)).
+La app tiene tres pestañas en una barra inferior: **Documentación**, con esos registros; **Censo**, con el censo del ganado ovino ([modulos/censo.md](modulos/censo.md)); y **Explotación**, con los datos de la explotación que reutiliza toda la app (nombre, código de explotación REGA, titular y su NIF o CIF, dirección o paraje, municipio y provincia), las unidades productivas y el acceso a la copia de seguridad. Todos los datos son opcionales, aunque los módulos que llevan el código de explotación no crean registros sin él.
 
 ## Alcance de la v1
 
@@ -22,8 +22,8 @@ Fuera de alcance en v1: iOS, varias explotaciones, usuarios y permisos, sincroni
 | --- | --- | --- |
 | 1 | Entradas de alimentos | En este documento. |
 | 2 | Entrada de vehículos | [modulos/entrada-vehiculos.md](modulos/entrada-vehiculos.md). Registro de bioseguridad; las entradas de alimentos con matrícula generan visitas automáticamente. |
-| 3 | Higiene personal | [modulos/higiene-personal.md](modulos/higiene-personal.md). Plan anual de buenas prácticas de higiene personal, generado cada año desde plantillas de actuación. Usa los Ajustes de la explotación (código de explotación y unidades productivas). |
-| 4 | Limpieza y desinfección | [modulos/limpieza-desinfeccion.md](modulos/limpieza-desinfeccion.md). Plan de limpieza, desinfección, desinsectación y desratización, con productos favoritos y aplicaciones habituales que encabezan cada exportación (mismo patrón que los vehículos habituales). Usa los Ajustes de la explotación. |
+| 3 | Higiene personal | [modulos/higiene-personal.md](modulos/higiene-personal.md). Plan anual de buenas prácticas de higiene personal, generado cada año desde plantillas de actuación. Usa los datos de la explotación (código de explotación y unidades productivas). |
+| 4 | Limpieza y desinfección | [modulos/limpieza-desinfeccion.md](modulos/limpieza-desinfeccion.md). Plan de limpieza, desinfección, desinsectación y desratización, con productos favoritos y aplicaciones habituales que encabezan cada exportación (mismo patrón que los vehículos habituales). Usa los datos de la explotación. |
 | 5 | Limpieza de vehículos | [modulos/limpieza-vehiculos.md](modulos/limpieza-vehiculos.md). Plan de limpieza y desinfección de vehículos: limpiezas periódicas generadas cada año desde la lista de vehículos (mismo «Generar año» que higiene personal) y limpiezas puntuales con «Repetir». Lee, solo como sugerencias, las matrículas de Entrada de vehículos y los productos favoritos de Limpieza y desinfección. |
 | 6 | Censo ovino | [modulos/censo.md](modulos/censo.md). En su propia pestaña («Censo»), independiente de los registros de la pestaña «Documentación». Importa las lecturas del lector de microchips (.txt) y las concilia con el censo. |
 

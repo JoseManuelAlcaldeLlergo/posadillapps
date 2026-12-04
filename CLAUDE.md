@@ -15,13 +15,15 @@ App Android modular para registros de una explotación ganadera. Requisitos en @
 - Arrancar: npx expo start
 - Tests: npm test
 - Lint y tipos: npm run lint && npx tsc --noEmit
+- Tras editar a mano un `.sql` de migración, arrancar Metro con `npx expo start --clear`: la caché no detecta cambios en los `.sql` y serviría la versión anterior. Revisar siempre el SQL que genera drizzle-kit al reconstruir una tabla (puede copiar columnas que aún no existen)
 
 ## Arquitectura
 - `src/modules/<modulo>/`: un módulo por tipo de registro (esquema, repositorio, pantallas, `tableDefinition.ts`)
 - `src/core/export/`: motor genérico PDF/Excel que recibe una definición de tabla + filas
 - `src/core/db/`: conexión y migraciones
 - `src/modules/registry.ts`: registro central de módulos para la pantalla de inicio (pestaña Documentación)
-- `src/app/(tabs)/`: barra inferior con dos pestañas, Documentación (inicio con los módulos de registro) y Censo (`src/modules/census/`, independiente de los módulos de Documentación y fuera de `registry.ts`)
+- `src/app/(tabs)/`: barra inferior con tres pestañas: Documentación (inicio con los módulos de registro), Censo (`src/modules/census/`, independiente de los módulos de Documentación y fuera de `registry.ts`) y Explotación
+- `src/core/farm/`: datos de la explotación que reutiliza toda la app (nombre, código REGA, titular, NIF, ubicación, unidades productivas). Se editan en la pestaña Explotación, que también lleva a la copia de seguridad. Para usarlos en un módulo: `getFarmProfile` / `getFarmCode` de `@/core/farm`
 - `src/modules/<modulo>/index.ts`: API pública del módulo. Un módulo solo importa de otro a través de su `index.ts`, nunca de sus archivos internos
 - Las dependencias entre módulos van en un único sentido y sin ciclos (p. ej. `feed-entries` → `vehicle-entries`, nunca al revés). El módulo del que se depende no contiene lógica del módulo que lo usa
 - Especificaciones de cada módulo en `docs/modulos/`

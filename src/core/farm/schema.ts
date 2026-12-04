@@ -8,7 +8,16 @@ export const farmSettings = sqliteTable(
   'farm_settings',
   {
     id: integer('id').primaryKey(),
-    farmCode: text('farm_code').notNull(),
+    /** REGA code. Null while only other data has been filled in. */
+    farmCode: text('farm_code'),
+    name: text('name'),
+    holderName: text('holder_name'),
+    /** NIF or CIF of the holder. */
+    holderTaxId: text('holder_tax_id'),
+    /** Street, estate or place. */
+    address: text('address'),
+    municipality: text('municipality'),
+    province: text('province'),
     updatedAt: text('updated_at').notNull().default(now),
   },
   (table) => [check('farm_settings_single_row', sql`${table.id} = 1`)],

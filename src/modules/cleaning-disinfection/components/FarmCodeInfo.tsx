@@ -14,7 +14,7 @@ export function FarmCodeInfo({ farmCode, isEdit }: Props) {
       message={
         isEdit
           ? 'Se conserva el código con el que se creó el registro.'
-          : 'Se toma de Ajustes de la explotación.'
+          : 'Se toma de los datos de la explotación.'
       }
     />
   );

@@ -243,7 +243,7 @@ export default function RecordFormScreen({ recordId }: Props) {
         <Text style={[styles.hint, { color: colors.textMuted }]}>
           {isEdit
             ? 'Se conserva el código con el que se creó la fila.'
-            : 'Se toma de Ajustes de la explotación.'}
+            : 'Se toma de los datos de la explotación.'}
         </Text>
       </View>
 

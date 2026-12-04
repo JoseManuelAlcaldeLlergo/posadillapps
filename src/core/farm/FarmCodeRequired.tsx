@@ -12,8 +12,8 @@ export function FarmCodeRequired() {
         icon="barn"
         tone={colors.category.settings}
         title="Falta el código de explotación"
-        message="Configúralo en Ajustes de la explotación antes de crear registros."
-        action={{ label: 'Ir a Ajustes de la explotación', onPress: () => router.push('/farm-settings') }}
+        message="Escríbelo en los datos de la explotación antes de crear registros."
+        action={{ label: 'Ir a Explotación', onPress: () => router.push('/farm-settings') }}
       />
     </View>
   );

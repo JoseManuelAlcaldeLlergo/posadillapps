@@ -11,8 +11,10 @@ import {
   deleteProductiveUnit,
   DuplicateNameError,
   getFarmCode,
+  getFarmProfile,
   listProductiveUnits,
   moveProductiveUnit,
+  saveFarmProfile,
   setFarmCode,
 } from '../repository';
 
@@ -43,6 +45,46 @@ describe('farm code', () => {
     setFarmCode(db, 'ES140');
     expect(setFarmCode(db, '  ')).toBeNull();
     expect(getFarmCode(db)).toBeNull();
+  });
+});
+
+describe('farm profile', () => {
+  it('is empty until it is saved', () => {
+    expect(getFarmProfile(db)).toEqual({
+      farmCode: null,
+      name: null,
+      holderName: null,
+      holderTaxId: null,
+      address: null,
+      municipality: null,
+      province: null,
+    });
+  });
+
+  it('saves every field normalized, with the tax id in capitals and without spaces', () => {
+    const saved = saveFarmProfile(db, {
+      farmCode: ' ES140 ',
+      name: '  Finca   La Posadilla ',
+      holderName: 'Juan Pérez',
+      holderTaxId: '12345678-z',
+      address: 'Paraje La Posadilla',
+      municipality: 'Córdoba',
+      province: '',
+    });
+    expect(saved).toMatchObject({ farmCode: 'ES140', name: 'Finca La Posadilla', holderTaxId: '12345678Z', province: null });
+    expect(getFarmProfile(db)).toEqual(saved);
+  });
+
+  it('keeps the rest of the profile when only the code changes or is unset', () => {
+    saveFarmProfile(db, { farmCode: 'ES140', name: 'La Posadilla' });
+    setFarmCode(db, ' ');
+    expect(getFarmProfile(db)).toMatchObject({ farmCode: null, name: 'La Posadilla' });
+  });
+
+  it('can be saved without a farm code', () => {
+    saveFarmProfile(db, { name: 'La Posadilla' });
+    expect(getFarmCode(db)).toBeNull();
+    expect(getFarmProfile(db).name).toBe('La Posadilla');
   });
 });
 
@@ -84,8 +126,8 @@ describe('productive units', () => {
 describe('farm backup', () => {
   const participants = [farmBackupParticipant];
 
-  it('round-trips the code and the units', () => {
-    setFarmCode(db, 'ES140');
+  it('round-trips the profile and the units', () => {
+    saveFarmProfile(db, { farmCode: 'ES140', name: 'La Posadilla', holderTaxId: '12345678Z', province: 'Córdoba' });
     addProductiveUnit(db, 'Ovino');
     addProductiveUnit(db, 'Porcino');
     const text = serializeBackup(createBackup(db, participants));
@@ -95,9 +137,9 @@ describe('farm backup', () => {
       setFarmCode(other.db, 'OTRO');
       addProductiveUnit(other.db, 'Vacuno');
       const contents = parseBackupFile(text, participants);
-      expect(contents.modules[0].summary).toBe('código ES140, 2 unidades productivas');
+      expect(contents.modules[0].summary).toBe('La Posadilla, código ES140, 2 unidades productivas');
       restoreBackup(other.db, contents, participants);
-      expect(getFarmCode(other.db)).toBe('ES140');
+      expect(getFarmProfile(other.db)).toEqual(getFarmProfile(db));
       expect(listProductiveUnits(other.db).map((unit) => unit.name)).toEqual(['Ovino', 'Porcino']);
     } finally {
       other.close();
@@ -118,6 +160,12 @@ describe('farm backup', () => {
     restoreBackup(db, contents, participants);
     expect(getFarmCode(db)).toBeNull();
     expect(names()).toEqual([]);
+  });
+
+  it('reads version 1 files, which only had the farm code', () => {
+    const data = { farmCode: 'ES140', productiveUnits: [] };
+    const parsed = farmBackupParticipant.backup!.parse(data, 1);
+    expect(parsed).toMatchObject({ farmCode: 'ES140', name: null, holderName: null, productiveUnits: [] });
   });
 
   it('rejects repeated units', () => {

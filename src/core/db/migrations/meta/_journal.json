@@ -64,6 +64,13 @@
       "when": 1796395787517,
       "tag": "0008_census",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796408326396,
+      "tag": "0009_farm_profile",
+      "breakpoints": true
     }
   ]
 }
