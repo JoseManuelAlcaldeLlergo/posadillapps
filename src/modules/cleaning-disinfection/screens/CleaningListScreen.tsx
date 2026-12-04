@@ -96,7 +96,7 @@ export default function CleaningListScreen() {
         <Notice
           tone="danger"
           message="Falta el código de explotación. Configúralo antes de crear registros."
-          action={{ label: 'Ir a Ajustes', onPress: () => router.push('/farm-settings') }}
+          action={{ label: 'Ir a Explotación', onPress: () => router.push('/farm-settings') }}
         />
       ) : null}
       <ListToolbar

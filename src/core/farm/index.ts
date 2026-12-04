@@ -5,9 +5,15 @@ export {
   addProductiveUnit,
   deleteProductiveUnit,
   DuplicateNameError,
+  emptyFarmProfile,
+  FARM_PROFILE_FIELDS,
   getFarmCode,
+  getFarmProfile,
   listProductiveUnits,
   moveProductiveUnit,
+  normalizeFarmProfile,
+  saveFarmProfile,
   setFarmCode,
+  type FarmProfile,
 } from './repository';
 export type { ProductiveUnit } from './schema';

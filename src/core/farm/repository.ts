@@ -14,31 +14,76 @@ export class DuplicateNameError extends Error {
   }
 }
 
-/** The farm code, or null if it has not been set yet. */
-export function getFarmCode(db: SyncDatabase): string | null {
-  const row: { farmCode: string } | undefined = db
-    .select({ farmCode: farmSettings.farmCode })
-    .from(farmSettings)
-    .where(eq(farmSettings.id, SETTINGS_ID))
-    .get();
-  return row?.farmCode ?? null;
+/** Data of the farm reused across the app. Every field is optional. */
+export type FarmProfile = {
+  /** REGA code; records that need it are not created without it. */
+  farmCode: string | null;
+  name: string | null;
+  holderName: string | null;
+  /** NIF or CIF of the holder, in capitals. */
+  holderTaxId: string | null;
+  address: string | null;
+  municipality: string | null;
+  province: string | null;
+};
+
+export const FARM_PROFILE_FIELDS = [
+  'farmCode',
+  'name',
+  'holderName',
+  'holderTaxId',
+  'address',
+  'municipality',
+  'province',
+] as const satisfies readonly (keyof FarmProfile)[];
+
+export const emptyFarmProfile: FarmProfile = {
+  farmCode: null,
+  name: null,
+  holderName: null,
+  holderTaxId: null,
+  address: null,
+  municipality: null,
+  province: null,
+};
+
+const touch = { updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))` };
+
+/** Trims and collapses spaces; empty text becomes null. The tax id goes in capitals, without spaces. */
+export function normalizeFarmProfile(input: Partial<FarmProfile>): FarmProfile {
+  const profile = { ...emptyFarmProfile };
+  for (const field of FARM_PROFILE_FIELDS) {
+    const clean = normalizeName(input[field] ?? '');
+    profile[field] = clean || null;
+  }
+  if (profile.holderTaxId) profile.holderTaxId = profile.holderTaxId.replace(/[\s-]/g, '').toUpperCase();
+  return profile;
 }
 
-/** Saves the farm code, normalized; an empty code unsets it. Records keep their snapshot. */
-export function setFarmCode(db: SyncDatabase, code: string): string | null {
-  const clean = normalizeName(code);
-  if (!clean) {
-    db.delete(farmSettings).run();
-    return null;
-  }
+export function getFarmProfile(db: SyncDatabase): FarmProfile {
+  const row = db.select().from(farmSettings).where(eq(farmSettings.id, SETTINGS_ID)).get();
+  if (!row) return { ...emptyFarmProfile };
+  return Object.fromEntries(FARM_PROFILE_FIELDS.map((field) => [field, row[field]])) as FarmProfile;
+}
+
+/** Saves the whole profile, normalized. Records keep the farm code they were saved with. */
+export function saveFarmProfile(db: SyncDatabase, input: Partial<FarmProfile>): FarmProfile {
+  const profile = normalizeFarmProfile(input);
   db.insert(farmSettings)
-    .values({ id: SETTINGS_ID, farmCode: clean })
-    .onConflictDoUpdate({
-      target: farmSettings.id,
-      set: { farmCode: clean, updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))` },
-    })
+    .values({ id: SETTINGS_ID, ...profile })
+    .onConflictDoUpdate({ target: farmSettings.id, set: { ...profile, ...touch } })
     .run();
-  return clean;
+  return profile;
+}
+
+/** The farm code, or null if it has not been set yet. */
+export function getFarmCode(db: SyncDatabase): string | null {
+  return getFarmProfile(db).farmCode;
+}
+
+/** Saves only the farm code, normalized; an empty code unsets it. */
+export function setFarmCode(db: SyncDatabase, code: string): string | null {
+  return saveFarmProfile(db, { ...getFarmProfile(db), farmCode: code }).farmCode;
 }
 
 /** Productive units in the order chosen by the user. */

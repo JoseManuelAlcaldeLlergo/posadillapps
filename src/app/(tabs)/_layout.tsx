@@ -7,7 +7,7 @@ import { censusSection } from '@/modules/census';
 /** Height of the Material 3 navigation bar, above the system navigation bar. */
 const TAB_BAR_HEIGHT = 80;
 
-/** Bottom navigation: Documentación (the record modules) and Censo. */
+/** Bottom navigation: Documentación (the record modules), Censo and Explotación (farm data). */
 export default function TabsLayout() {
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
@@ -46,6 +46,14 @@ export default function TabsLayout() {
           title: censusSection.title,
           headerStyle: { backgroundColor: colors.category[censusSection.category].container },
           tabBarIcon: ({ focused }) => <TabBarIcon icon={censusSection.icon} focused={focused} />,
+        }}
+      />
+      <Tabs.Screen
+        name="farm"
+        options={{
+          title: 'Explotación',
+          headerStyle: { backgroundColor: colors.category.settings.container },
+          tabBarIcon: ({ focused }) => <TabBarIcon icon="barn" focused={focused} />,
         }}
       />
     </Tabs>

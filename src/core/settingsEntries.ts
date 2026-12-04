@@ -2,7 +2,7 @@ import type { Href } from 'expo-router';
 
 import type { Category, IconName } from './ui/categories';
 
-/** An entry of the home screen: a module or one of the app's own screens. */
+/** An entry of the app: a module or one of the app's own screens. */
 export type HomeEntry = {
   id: string;
   title: string;
@@ -12,12 +12,15 @@ export type HomeEntry = {
   route: Href;
 };
 
-/** The app's own screens, shown in the Configuración group of the home screen. */
+/**
+ * The app's own screens outside the tabs, reached from the Explotación tab
+ * or from a module. Used to give their headers the Configuración color.
+ */
 export const settingsEntries: HomeEntry[] = [
   {
     id: 'farm-settings',
-    title: 'Ajustes de la explotación',
-    description: 'Código de explotación y unidades productivas',
+    title: 'Explotación',
+    description: 'Datos de la explotación y unidades productivas',
     category: 'settings',
     icon: 'barn',
     route: '/farm-settings',

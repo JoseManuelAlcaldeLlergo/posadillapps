@@ -12,8 +12,8 @@ Como en el módulo de vehículos, hay dos tipos:
 ## Campos
 | Campo | Tipo | Obligatorio | Notas |
 | --- | --- | --- | --- |
-| Código de explotación | Texto | Sí | Automático desde Ajustes de la explotación. Snapshot. |
-| Unidad productiva | Texto con sugerencias | Sí | Desde Ajustes. Por defecto, la última usada. |
+| Código de explotación | Texto | Sí | Automático desde los datos de la explotación (pestaña Explotación). Snapshot. |
+| Unidad productiva | Texto con sugerencias | Sí | Desde la pestaña Explotación. Por defecto, la última usada. |
 | Fecha | Fecha (aplicación) o texto de frecuencia (habitual) | Sí | Frecuencia con sugerencias: "A diario", "Semanalmente", "Mensualmente". |
 | Producto empleado | Texto con sugerencias | Sí | Desde los productos favoritos. Ej.: "Cal en polvo", "Agua", "Cipergen". |
 | Lugar de aplicación | Texto con sugerencias | Sí | Ej.: "Naves, suelo y paredes", "Bebederos". |

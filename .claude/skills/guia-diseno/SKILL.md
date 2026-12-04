@@ -108,7 +108,7 @@ En un `TextInput` se anula el `lineHeight` (desplaza el texto y el cursor en And
 ### Estructura de pantalla
 - **`Screen`**: fondo y área segura. `scroll` para formularios. `fab` coloca un `Fab` abajo a la derecha; `fabStart`, un elemento flotante abajo a la izquierda a su altura (p. ej. el recuento de activas del censo). `footer` añade la barra fija de abajo. Aparta el contenido y la barra del teclado (Android edge-to-edge no encoge la ventana).
 - **`SectionHeader`**: encabezado de grupo (categoría en el inicio, mes o año en un listado).
-- **Barra de pestañas** (`src/app/(tabs)/_layout.tsx`): Documentación (`file-document-multiple`) y Censo (`sheep`), sobre `surfaceContainer`, 80 dp + zona segura; la pestaña activa lleva su icono sobre una píldora `primaryContainer` (`TabBarIcon`). La pantalla principal de cada pestaña usa `Screen insideTabs` (la barra ya ocupa la zona segura inferior); el resto de pantallas se abre encima, a pantalla completa, sin la barra.
+- **Barra de pestañas** (`src/app/(tabs)/_layout.tsx`): Documentación (`file-document-multiple`), Censo (`sheep`) y Explotación (`barn`, cabecera en el color de Configuración), sobre `surfaceContainer`, 80 dp + zona segura; la pestaña activa lleva su icono sobre una píldora `primaryContainer` (`TabBarIcon`). La pantalla principal de cada pestaña usa `Screen insideTabs` (la barra ya ocupa la zona segura inferior); el resto de pantallas se abre encima, a pantalla completa, sin la barra.
 
 ### Acciones
 - **`Button`** — variantes: `filled` (acción principal, una por pantalla), `tonal` (secundaria destacada: «Guardar y añadir otro», «Compartir PDF»), `outlined` (secundaria), `text`, `dangerText` (borrar al final de un formulario), `danger` (acción destructiva que debe destacar, p. ej. «Deshacer la última restauración»; borrados en línea). Prop `icon` opcional.
@@ -125,7 +125,7 @@ En un `TextInput` se anula el `lineHeight` (desplaza el texto y el cursor en And
 - **`ModuleCard`**: tarjeta de módulo del inicio (contenedor de icono 44×44 en `category.container`, icono de 26 en `category.accent`, título, descripción y chevron).
 
 ### Estados y mensajes
-- **`Notice`**: aviso con icono, tono `info` | `success` | `warning` | `danger`, `title` opcional y `action` opcional («Ver todas», «Ir a Ajustes»). Para «Guardada: …», falta de código de explotación, recordatorio de copia, filas omitidas, datos de solo lectura.
+- **`Notice`**: aviso con icono, tono `info` | `success` | `warning` | `danger`, `title` opcional y `action` opcional («Ver todas», «Ir a Explotación»). Para «Guardada: …», falta de código de explotación, recordatorio de copia, filas omitidas, datos de solo lectura.
 - **`EmptyState`**: listado vacío: icono (el del módulo, con `tone={colors.category[…]}`), título, mensaje y acción («Nueva…»). Con filtros activos, icono `filter-off-outline` y «No hay … con estos filtros», sin acción.
 - **`CenteredMessage`**: solo para carga y errores a pantalla completa.
 
@@ -174,7 +174,7 @@ Tipar los nombres con `IconName` (exportado por `src/core/ui`) para que TypeScri
 | Higiene personal (`personal-hygiene`) | Higiene | `hand-wash` |
 | Limpieza y desinfección (`cleaning-disinfection`) | Higiene | `spray-bottle` |
 | Censo ovino (`census`, pestaña propia) | Ganadería | `sheep` |
-| Ajustes de la explotación | Configuración | `barn` |
+| Datos de la explotación (pestaña Explotación) | Configuración | `barn` |
 | Copia de seguridad | Configuración | `backup-restore` |
 
 ### Iconos de acción comunes

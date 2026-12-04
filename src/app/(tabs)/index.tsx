@@ -1,9 +1,7 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
+import { SectionList, StyleSheet, View } from 'react-native';
 
 import { BackupReminder } from '@/core/backup/BackupReminder';
-import { settingsEntries, type HomeEntry } from '@/core/settingsEntries';
 import {
   CenteredMessage,
   groupByCategory,
@@ -11,38 +9,13 @@ import {
   Screen,
   SectionHeader,
   spacing,
-  typography,
-  useThemeColors,
 } from '@/core/ui';
 import { modules } from '@/modules/registry';
 
-const sections = groupByCategory<HomeEntry>([...modules, ...settingsEntries]);
+const sections = groupByCategory(modules);
 
-/** The app's own screens: a light row, so they weigh less than the record modules. */
-function SettingsRow({ entry }: { entry: HomeEntry }) {
-  const colors = useThemeColors();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={entry.description ? `${entry.title}. ${entry.description}` : entry.title}
-      onPress={() => router.push(entry.route)}
-      android_ripple={{ color: colors.ripple }}
-      style={styles.settingsRow}
-    >
-      <MaterialCommunityIcons name={entry.icon} size={24} color={colors.category.settings.accent} />
-      <View style={styles.settingsTexts}>
-        <Text style={[typography.bodyStrong, { color: colors.text }]}>{entry.title}</Text>
-        {entry.description ? (
-          <Text style={[typography.caption, { color: colors.textMuted }]}>{entry.description}</Text>
-        ) : null}
-      </View>
-      <MaterialCommunityIcons name="chevron-right" size={24} color={colors.textMuted} />
-    </Pressable>
-  );
-}
-
+/** Documentación tab: the record modules, grouped by category. */
 export default function HomeScreen() {
-  const colors = useThemeColors();
   return (
     <Screen insideTabs>
       <SectionList
@@ -62,54 +35,32 @@ export default function HomeScreen() {
           </View>
         }
         renderSectionHeader={({ section }) => (
-          <View
-            style={[
-              styles.sectionHeader,
-              section.category === 'settings' && [
-                styles.settingsHeader,
-                { borderTopColor: colors.outlineVariant },
-              ],
-            ]}
-          >
+          <View style={styles.sectionHeader}>
             <SectionHeader title={section.title} />
           </View>
         )}
-        renderItem={({ item }) =>
-          item.category === 'settings' ? (
-            <SettingsRow entry={item} />
-          ) : (
-            <ModuleCard
-              title={item.title}
-              subtitle={item.description}
-              icon={item.icon}
-              category={item.category}
-              onPress={() => router.push(item.route)}
-            />
-          )
-        }
-        ItemSeparatorComponent={({ section }) =>
-          section.category === 'settings' ? null : <View style={styles.separator} />
-        }
+        renderItem={({ item }) => (
+          <ModuleCard
+            title={item.title}
+            subtitle={item.description}
+            icon={item.icon}
+            category={item.category}
+            onPress={() => router.push(item.route)}
+          />
+        )}
+        ItemSeparatorComponent={Separator}
       />
     </Screen>
   );
+}
+
+function Separator() {
+  return <View style={styles.separator} />;
 }
 
 const styles = StyleSheet.create({
   list: { padding: spacing.md, paddingBottom: spacing.xl },
   header: { gap: spacing.md },
   sectionHeader: { paddingTop: spacing.sm },
-  settingsHeader: {
-    marginTop: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
   separator: { height: spacing.md },
-  settingsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    minHeight: 56,
-    paddingVertical: spacing.sm,
-  },
-  settingsTexts: { flex: 1, gap: spacing.xxs },
 });

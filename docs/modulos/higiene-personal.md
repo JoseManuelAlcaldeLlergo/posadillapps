@@ -7,8 +7,8 @@ Registro anual del "Plan de control de buenas prácticas de higiene personal". C
 | Campo | Tipo | Obligatorio | Notas |
 | --- | --- | --- | --- |
 | Año | Entero | Sí | Por defecto, el año actual. |
-| Código de explotación | Texto | Sí | Se rellena solo desde Ajustes de la explotación; no se edita en el formulario. Se guarda como snapshot. |
-| Unidad productiva | Texto con sugerencias | Sí | Sugerencias desde Ajustes: p. ej. "Ovino", "Porcino", "Ovino y porcino". |
+| Código de explotación | Texto | Sí | Se rellena solo desde los datos de la explotación (pestaña Explotación); no se edita en el formulario. Se guarda como snapshot. |
+| Unidad productiva | Texto con sugerencias | Sí | Sugerencias desde la pestaña Explotación: p. ej. "Ovino", "Porcino", "Ovino y porcino". |
 | Actuación | Texto con sugerencias | Sí | Desde las plantillas de actuación. Ej.: "Limpieza de manos, botas". |
 | Lugar | Texto con sugerencias | Sí | Ej.: "Nave", "Naves". |
 | Resultado | Texto | Sí | Ej.: "Mensualmente año 2013". |
@@ -34,7 +34,9 @@ Hay varias actuaciones distintas, y cada año se repiten casi iguales. Para no r
 - Al editar una plantilla no cambian las filas ya creadas.
 - En papel se usan comillas (") para repetir el valor de la fila anterior. En la app se guarda siempre el texto completo.
 
-## Ajustes de la explotación (cambio en `src/core/`)
+## Datos de la explotación (cambio en `src/core/`)
+Hoy se editan en la pestaña **Explotación**, que además guarda nombre, titular, NIF y ubicación.
+
 Este módulo necesita datos de la explotación que no pertenecen a ningún módulo. Se crea una pantalla de **Ajustes de la explotación** común, reutilizable por futuros módulos:
 
 - Código de explotación (texto libre).
@@ -57,7 +59,7 @@ Si el código de explotación no está configurado, el módulo pide configurarlo
 - En Excel, la columna de firma se incluye vacía para mantener el formato del papel.
 
 ## Criterios de aceptación
-- [x] Configurar el código de explotación y las unidades productivas en Ajustes.
+- [x] Configurar el código de explotación y las unidades productivas en la pestaña Explotación.
 - [x] Crear varias plantillas de actuación con `{año}` en Resultado y Fecha.
 - [x] Generar un año completo en menos de 30 segundos, revisando las filas antes de guardar.
 - [x] Intentar generar el mismo año otra vez sin que se dupliquen filas.

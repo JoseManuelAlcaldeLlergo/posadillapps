@@ -63,7 +63,7 @@ export function CleaningFields({
         <SuggestionChips
           items={asItems(suggestions.productiveUnits)}
           query={values.productiveUnit}
-          label="De Ajustes de la explotación"
+          label="De los datos de la explotación"
           onSelect={(item) => onChange({ productiveUnit: item.name })}
         />
       </View>
