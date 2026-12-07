@@ -4,6 +4,7 @@ import { Alert, StyleSheet, Text, View } from "react-native";
 
 import { todayIso } from "@/core/dates";
 import { db } from "@/core/db";
+import { formatDate } from "@/core/export";
 import { FarmCodeRequired, getFarmCode } from "@/core/farm";
 import {
   Button,
@@ -12,29 +13,46 @@ import {
   Notice,
   Screen,
   SectionHeader,
+  SegmentedControl,
+  SelectField,
   spacing,
   TextField,
   typography,
   useThemeColors,
+  type SelectOption,
 } from "@/core/ui";
 
 import {
   buildCensusExport,
+  buildUnitransferExport,
   censusExportFileName,
+  unitransferFileName,
   type CensusExportProblem,
 } from "../censusExport";
 import {
   getExportSettings,
   listExportAnimals,
+  listReadingExportAnimals,
   saveExportSettings,
   type ExportSettings,
 } from "../exportSettings";
 import { countText } from "../format";
 import { askToMarkUnknownSexAsFemale } from "../markUnknownSex";
+import { listReadings } from "../repository";
 import { shareCensusExport } from "../shareExport";
 
 type Codes = Omit<ExportSettings, "defaultBirthDate">;
 type CodeField = keyof Codes;
+
+type Format = "census" | "unitransfer";
+
+const FORMATS: SelectOption<Format>[] = [
+  { value: "census", label: "Censo (PIGGAN)" },
+  { value: "unitransfer", label: "UNITRANSFER" },
+];
+
+/** A reading's id, or the whole census. */
+const WHOLE_CENSUS = "census";
 
 function problemText(problem: CensusExportProblem): string {
   switch (problem.kind) {
@@ -45,15 +63,25 @@ function problemText(problem: CensusExportProblem): string {
   }
 }
 
-/** Census export in the format of the official census software, shared as a .txt. */
+/**
+ * Export of a recount: the census file to upload to PIGGAN, or the
+ * intermediate file for UNITRANSFER, shared as a .txt.
+ */
 export default function ExportScreen() {
   const colors = useThemeColors();
   const [farmCode] = useState(() => getFarmCode(db));
+  const [readings] = useState(() => listReadings(db));
   const [settings, setSettings] = useState<ExportSettings>(() =>
     getExportSettings(db),
   );
+  const [format, setFormat] = useState<Format>("census");
+  const [source, setSource] = useState<string>(
+    readings[0] ? String(readings[0].id) : WHOLE_CENSUS,
+  );
+  const reading = readings.find((item) => String(item.id) === source);
+  // The date of the recount: the reading's, or today for the whole census.
   const [identificationDate, setIdentificationDate] = useState<string | null>(
-    todayIso(),
+    reading?.date ?? todayIso(),
   );
   const [includePending, setIncludePending] = useState(false);
   const [operatorError, setOperatorError] = useState<string | undefined>();
@@ -61,24 +89,32 @@ export default function ExportScreen() {
 
   // Bumped to reload the animals after marking those of unknown sex as females.
   const [version, setVersion] = useState(0);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` only triggers the reload
-  const active = useMemo(() => listExportAnimals(db, false), [version]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` only triggers the reload
-  const withPending = useMemo(() => listExportAnimals(db, true), [version]);
-  const animals = includePending ? withPending : active;
-  const pendingCount = withPending.length - active.length;
+  const { animals, removed, pendingCount } = useMemo(() => {
+    if (reading) {
+      return { ...listReadingExportAnimals(db, reading.id), pendingCount: 0 };
+    }
+    const active = listExportAnimals(db, false);
+    const withPending = listExportAnimals(db, true);
+    return {
+      animals: includePending ? withPending : active,
+      removed: 0,
+      pendingCount: withPending.length - active.length,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` only triggers the reload
+  }, [reading, includePending, version]);
   const withoutBirthDate = animals.filter((animal) => !animal.birthDate).length;
 
-  const result = useMemo(
-    () =>
-      buildCensusExport(animals, {
-        ...settings,
-        farmCode: farmCode ?? "",
-        operatorCode: settings.operatorCode ?? "",
-        identificationDate: identificationDate ?? "",
-      }),
-    [animals, settings, farmCode, identificationDate],
-  );
+  const result = useMemo(() => {
+    const options = {
+      ...settings,
+      farmCode: farmCode ?? "",
+      operatorCode: settings.operatorCode ?? "",
+      identificationDate: identificationDate ?? "",
+    };
+    return format === "census"
+      ? buildCensusExport(animals, options)
+      : buildUnitransferExport(animals, options);
+  }, [format, animals, settings, farmCode, identificationDate]);
 
   if (!farmCode) {
     return (
@@ -88,6 +124,20 @@ export default function ExportScreen() {
       </Screen>
     );
   }
+
+  const sourceOptions: SelectOption<string>[] = [
+    ...readings.map((item) => ({
+      value: String(item.id),
+      label: `Lectura del ${formatDate(item.date)} (${countText(item.totalRead, "leída", "leídas")})`,
+    })),
+    { value: WHOLE_CENSUS, label: "Todo el censo, sin lectura" },
+  ];
+
+  const onSourceChange = (value: string) => {
+    setSource(value);
+    const chosen = readings.find((item) => String(item.id) === value);
+    setIdentificationDate(chosen?.date ?? todayIso());
+  };
 
   const code = (field: CodeField) => ({
     value: settings[field] ?? "",
@@ -104,7 +154,12 @@ export default function ExportScreen() {
     setSharing(true);
     try {
       setSettings(saveExportSettings(db, settings));
-      await shareCensusExport(result.text, censusExportFileName(new Date()));
+      await shareCensusExport(
+        result.text,
+        format === "census"
+          ? censusExportFileName(new Date())
+          : unitransferFileName(identificationDate),
+      );
     } catch (error) {
       Alert.alert(
         "No se pudo exportar",
@@ -135,28 +190,57 @@ export default function ExportScreen() {
       }
     >
       <Stack.Screen options={{ title: "Exportar censo" }} />
-      <Text style={[typography.body, { color: colors.text }]}>
-        Genera el .txt con el formato del programa oficial del censo, para
-        enviarlo por correo, WhatsApp o guardarlo.
-      </Text>
+      <View style={styles.group}>
+        <SegmentedControl
+          options={FORMATS}
+          value={format}
+          onChange={setFormat}
+          accessibilityLabel="Formato del fichero"
+        />
+        <Text style={[typography.caption, { color: colors.textMuted }]}>
+          {format === "census"
+            ? "El fichero final, para subir a PIGGAN."
+            : "El fichero intermedio, para pasarlo por UNITRANSFER y que este genere el de PIGGAN."}
+        </Text>
+      </View>
 
       <SectionHeader title="Animales" />
+      <SelectField
+        label="Recensado"
+        options={sourceOptions}
+        value={source}
+        onChange={onSourceChange}
+      />
       <Text style={[typography.bodyStrong, { color: colors.text }]}>
         {countText(animals.length, "animal", "animales")} · explotación{" "}
         {farmCode}
       </Text>
-      {pendingCount > 0 ? (
-        <Checkbox
-          label={`Incluir los pendientes de revisar (${pendingCount})`}
-          checked={includePending}
-          onChange={setIncludePending}
-        />
-      ) : null}
-      <Text style={[typography.caption, { color: colors.textMuted }]}>
-        Van las activas
-        {pendingCount > 0 ? " y, si lo marcas, las pendientes de revisar" : ""};
-        las bajas nunca.
-      </Text>
+      {reading ? (
+        <Text style={[typography.caption, { color: colors.textMuted }]}>
+          Los leídos en esa lectura
+          {removed > 0
+            ? `, menos ${countText(removed, "que está de baja", "que están de baja")}`
+            : ""}
+          .
+        </Text>
+      ) : (
+        <>
+          {pendingCount > 0 ? (
+            <Checkbox
+              label={`Incluir los pendientes de revisar (${pendingCount})`}
+              checked={includePending}
+              onChange={setIncludePending}
+            />
+          ) : null}
+          <Text style={[typography.caption, { color: colors.textMuted }]}>
+            Van las activas
+            {pendingCount > 0
+              ? " y, si lo marcas, las pendientes de revisar"
+              : ""}
+            ; las bajas nunca.
+          </Text>
+        </>
+      )}
 
       <DateField
         label="Fecha de identificación (FId)"
@@ -176,7 +260,6 @@ export default function ExportScreen() {
           setSettings((current) => ({ ...current, operatorCode: text }));
           setOperatorError(undefined);
         }}
-        placeholder="Como aparece en la columna Tec"
         autoCapitalize="characters"
         autoCorrect={false}
         error={operatorError}
@@ -197,32 +280,41 @@ export default function ExportScreen() {
             : "Todos los animales tienen fecha de nacimiento."}
         </Text>
       </View>
-      <TextField
-        label="Código de raza (Raza)"
-        {...code("breedCode")}
-        keyboardType="number-pad"
-      />
-      <TextField
-        label="Especie (Espe)"
-        {...code("speciesCode")}
-        keyboardType="number-pad"
-        example="04 (ovino)"
-      />
-      <TextField
-        label="Espe_ID"
-        {...code("speciesId")}
-        keyboardType="number-pad"
-      />
-      <TextField
-        label="Tipo de identificación (Tipo_Iden)"
-        {...code("identificationType")}
-        keyboardType="number-pad"
-      />
+      {format === "census" ? (
+        <>
+          <TextField
+            label="Código de raza (Raza)"
+            {...code("breedCode")}
+            keyboardType="number-pad"
+          />
+          <TextField
+            label="Especie (Espe)"
+            {...code("speciesCode")}
+            keyboardType="number-pad"
+            example="04 (ovino)"
+          />
+          <TextField
+            label="Espe_ID"
+            {...code("speciesId")}
+            keyboardType="number-pad"
+          />
+          <TextField
+            label="Tipo de identificación (Tipo_Iden)"
+            {...code("identificationType")}
+            keyboardType="number-pad"
+          />
+        </>
+      ) : (
+        <Text style={[typography.caption, { color: colors.textMuted }]}>
+          Van con «Merina», «Bl Celt» y «BCr», como en los ficheros de la
+          explotación.
+        </Text>
+      )}
 
       {result.ok && result.unknownSex > 0 ? (
         <Notice
           tone="warning"
-          message={`${countText(result.unknownSex, "animal sin sexo indicado se exporta", "animales sin sexo indicado se exportan")} como hembra (02).`}
+          message={`${countText(result.unknownSex, "animal sin sexo indicado se exporta", "animales sin sexo indicado se exportan")} como hembra.`}
           action={{
             label: "Marcarlas como hembras",
             onPress: async () => {

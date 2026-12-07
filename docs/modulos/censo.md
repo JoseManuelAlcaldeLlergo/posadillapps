@@ -51,10 +51,19 @@ Conciliación con el censo (`reconciliation.ts`), mostrada antes de confirmar:
 Todo se aplica en una transacción. Cada importación queda en el historial de lecturas con su fecha, el nombre del fichero, los recuentos de cada grupo, errores y duplicados, y los animales leídos (tabla `census_reading_sheep`), que forman el historial de lecturas de cada ficha.
 
 ## Exportar el censo
-Genera un `.txt` con el formato del programa oficial del censo (p. ej. `20251102_1911.txt`) y lo comparte con el menú del sistema (correo, WhatsApp, Drive…). Se abre desde el icono de exportar de la cabecera del listado.
+Exporta un recensado para declararlo y lo comparte con el menú del sistema (correo, WhatsApp, Drive…). Se abre desde el icono de exportar de la cabecera del listado. Reproduce el proceso oficial de la explotación:
 
-- Nombre: fecha y hora de la exportación, `AAAAMMDD_HHMM.txt`. ASCII, separado por `;`, saltos de línea CRLF; la cabecera no acaba en `;` y las filas sí, como los ficheros originales.
-- Filas: los animales activos (y, si se marca, los pendientes de revisar), ordenados por número nacional. Las bajas nunca.
+1. El lector de microchips da `Microchips DD-MM-AAAA.txt`, que se importa como lectura.
+2. Con él se prepara `Recensado_DD-MM-AAAA_para_unitransfer.txt` para la aplicación UNITRANSFER.
+3. UNITRANSFER genera `AAAAMMDD_HHMM.txt`, que se sube a PIGGAN.
+
+La app genera los dos ficheros de los pasos 2 y 3 (control «Censo (PIGGAN)» / «UNITRANSFER»). Los dos son ASCII, separados por `;`, con las filas acabadas en `;` y saltos de línea CRLF.
+
+- **Recensado**: por defecto, la última lectura. Van los animales leídos en ella, menos los que estén de baja. También se puede exportar «Todo el censo, sin lectura»: las activas y, si se marca, las pendientes de revisar.
+- **FId**: la fecha de la lectura (en los ficheros oficiales es la del recensado, no la del día en que se exporta); con todo el censo, hoy.
+
+### Fichero de PIGGAN (`AAAAMMDD_HHMM.txt`)
+Nombre con la fecha y hora de la exportación. Cabecera (sin `;` al final) y una fila por animal, ordenadas por número nacional.
 
 | Columna | Valor |
 | --- | --- |
@@ -63,12 +72,29 @@ Genera un `.txt` con el formato del programa oficial del censo (p. ej. `20251102
 | `Pais` | Código de país a 4 cifras (`0724`). |
 | `NumExplo` | Código de explotación (REGA) de la pestaña Explotación; sin él no se exporta. |
 | `FNaci` | Fecha de nacimiento de la ficha o, si no tiene, la fecha por defecto de la exportación (`2016-10-27`, como el fichero oficial de la explotación). |
-| `FId` | Fecha de identificación, elegida al exportar (por defecto, hoy). |
-| `Espe`, `Espe_ID`, `Raza`, `Tipo_Iden`, `Tec` | Iguales para todos; se editan al exportar y se guardan (`census_export_settings`, incluidos en la copia). Por defecto, los del fichero oficial de la explotación: `04`, `3`, `1`, `02` y `Tec` `030205842B`. Si se vacía un valor, vuelve al de por defecto. |
+| `FId` | Fecha de identificación (ver arriba). |
+| `Espe`, `Espe_ID`, `Raza`, `Tipo_Iden`, `Tec` | Iguales para todos; se editan al exportar y se guardan (`census_export_settings`, incluidos en la copia). Por defecto, los del fichero oficial de la explotación: `04`, `3`, `1`, `02` y `Tec` `030205842B`. Si se vacía un valor, vuelve al de por defecto. `Tec` se completa con ceros a la izquierda hasta 10 caracteres, como hace UNITRANSFER. |
 | `Dupli`, `Cr`, `Cebo` | `0`, vacío y `0`. |
 | `Sexo` | `01` macho, `02` hembra; sin sexo indicado se exporta como `02` y se avisa. |
 
-`censusExport.ts` reproduce byte a byte una exportación oficial (test con `__tests__/fixtures/20251102_1911.txt`).
+### Fichero para UNITRANSFER (`Recensado_DD-MM-AAAA_para_unitransfer.txt`)
+Nombre con la FId. Sin cabecera; filas ordenadas por código electrónico:
+
+`10040000724010000562478;;04/12/2026;12345678T;000000000001;0;Merina;Bl Celt;BCr;27/10/2016;H;`
+
+| Campo | Valor |
+| --- | --- |
+| Identificador | `1`, la especie a 3 cifras (`004`), `0000` y el código de 15 cifras. |
+| (vacío) | |
+| Fecha | FId como `dd/mm/aaaa`. |
+| Técnico | `Tec` sin los ceros de la izquierda. |
+| Explotación | REGA sin `ES`. |
+| `0` | Fijo. |
+| `Merina`, `Bl Celt`, `BCr` | Fijos, como en los ficheros de la explotación (UNITRANSFER convierte `Merina` en `Raza` `1`). |
+| Nacimiento | `FNaci` como `dd/mm/aaaa`. |
+| Sexo | `H` hembra (también sin sexo indicado) o `M` macho. |
+
+Tests: `censusExport.test.ts` reproduce byte a byte una exportación oficial (`__tests__/fixtures/20251102_1911.txt`), y `exportSettings.test.ts` hace un recensado real completo: importa `Microchips 04-12-2026.txt` y obtiene los mismos dos ficheros que el proceso oficial. Los códigos de explotación y de técnico de los fixtures son inventados.
 
 ## Pantallas
 1. **Listado** (pestaña Censo): búsqueda por parte del código electrónico o visual; chips de estado (Activas, Pendientes y Bajas, con recuento las dos últimas; sin ninguno marcado se ven todas); en la barra superior, «Lecturas» (historial) y «Filtros», que abre un panel con sexo, raza y lote (con «Sin raza» / «Sin lote»; raza y lote solo aparecen si algún animal los tiene) y «Sin leer desde hace» más de 1, 3 o 6 meses (incluye los que nunca se han leído), con un número en el icono si hay filtros en uso; recuento de activas flotando abajo a la izquierda y botón flotante «Importar» a la derecha; lista virtualizada; estado vacío con «Importar desde fichero».

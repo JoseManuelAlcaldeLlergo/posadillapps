@@ -1,10 +1,10 @@
-import { asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 
 import type { SyncDatabase } from '@/core/db/types';
 import { normalizeName } from '@/core/text';
 
 import type { ExportAnimal } from './censusExport';
-import { censusExportSettings, sheep } from './schema';
+import { censusExportSettings, censusReadingSheep, sheep } from './schema';
 import type { SheepStatus } from './types';
 
 const SETTINGS_ID = 1;
@@ -71,14 +71,42 @@ export function saveExportSettings(db: SyncDatabase, input: ExportSettings): Exp
 export function listExportAnimals(db: SyncDatabase, includePending: boolean): ExportAnimal[] {
   const statuses: SheepStatus[] = includePending ? ['active', 'pending_review'] : ['active'];
   return db
-    .select({
-      countryCode: sheep.countryCode,
-      nationalNumber: sheep.nationalNumber,
-      sex: sheep.sex,
-      birthDate: sheep.birthDate,
-    })
+    .select(exportColumns)
     .from(sheep)
     .where(inArray(sheep.status, statuses))
     .orderBy(asc(sheep.nationalNumber))
     .all();
+}
+
+const exportColumns = {
+  countryCode: sheep.countryCode,
+  nationalNumber: sheep.nationalNumber,
+  sex: sheep.sex,
+  birthDate: sheep.birthDate,
+};
+
+/**
+ * Animals read in a reading (the recount that is declared), except those
+ * removed since: they are no longer on the farm.
+ */
+export function listReadingExportAnimals(
+  db: SyncDatabase,
+  readingId: number,
+): { animals: ExportAnimal[]; removed: number } {
+  const read = db
+    .select({ id: censusReadingSheep.sheepId })
+    .from(censusReadingSheep)
+    .where(eq(censusReadingSheep.readingId, readingId));
+  const animals = db
+    .select(exportColumns)
+    .from(sheep)
+    .where(and(inArray(sheep.id, read), ne(sheep.status, 'removed')))
+    .orderBy(asc(sheep.nationalNumber))
+    .all();
+  const removed = db
+    .select({ count: sql<number>`count(*)` })
+    .from(sheep)
+    .where(and(inArray(sheep.id, read), eq(sheep.status, 'removed')))
+    .get();
+  return { animals, removed: removed?.count ?? 0 };
 }
