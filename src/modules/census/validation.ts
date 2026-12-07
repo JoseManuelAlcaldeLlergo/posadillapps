@@ -1,6 +1,8 @@
+import { formatDate } from '@/core/export';
 import { normalizeName } from '@/core/text';
 
-import type { SheepDetailsInput } from './repository';
+import { SEX_LABELS } from './labels';
+import type { SheepBulkChanges, SheepDetailsInput } from './repository';
 import type { SheepSex } from './types';
 
 /** Values of the animal's form, as typed. */
@@ -79,4 +81,55 @@ export function validateSheepForm(
       notes: values.notes.trim() || null,
     },
   };
+}
+
+/** Form to change several animals at once. Empty fields do not change. */
+export type BulkEditValues = {
+  /** null: unchanged. */
+  sex: SheepSex | null;
+  /** Empty: unchanged. */
+  breed: string;
+  groupName: string;
+  /** null: unchanged. */
+  birthDate: string | null;
+  /** null: unchanged. */
+  hasGivenBirth: boolean | null;
+};
+
+export type BulkEditErrors = Partial<Record<keyof BulkEditValues, string>> & {
+  /** Nothing was filled in. */
+  form?: string;
+};
+
+export type BulkEditResult = { ok: true; changes: SheepBulkChanges } | { ok: false; errors: BulkEditErrors };
+
+export function validateBulkEdit(values: BulkEditValues, today: string): BulkEditResult {
+  const changes: SheepBulkChanges = {};
+  if (values.sex) changes.sex = values.sex;
+  const breed = optionalText(values.breed);
+  if (breed) changes.breed = breed;
+  const groupName = optionalText(values.groupName);
+  if (groupName) changes.groupName = groupName;
+  if (values.birthDate) {
+    if (values.birthDate > today) {
+      return { ok: false, errors: { birthDate: 'La fecha de nacimiento no puede ser futura' } };
+    }
+    changes.birthDate = values.birthDate;
+  }
+  if (values.hasGivenBirth !== null) changes.hasGivenBirth = values.hasGivenBirth;
+  if (Object.keys(changes).length === 0) {
+    return { ok: false, errors: { form: 'Rellena al menos un dato para cambiarlo' } };
+  }
+  return { ok: true, changes };
+}
+
+/** `Raza: Merina · Ha parido: sí`, for the confirmation. */
+export function describeBulkChanges(changes: SheepBulkChanges): string {
+  const parts: string[] = [];
+  if (changes.sex) parts.push(`Sexo: ${SEX_LABELS[changes.sex].toLowerCase()}`);
+  if (changes.breed) parts.push(`Raza: ${changes.breed}`);
+  if (changes.groupName) parts.push(`Lote: ${changes.groupName}`);
+  if (changes.birthDate) parts.push(`Nacimiento: ${formatDate(changes.birthDate)}`);
+  if (changes.hasGivenBirth !== undefined) parts.push(`Ha parido: ${changes.hasGivenBirth ? 'sí' : 'no'}`);
+  return parts.join(' · ');
 }

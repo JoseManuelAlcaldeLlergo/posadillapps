@@ -14,6 +14,7 @@ import {
   getExportSettings,
   listExportAnimals,
   listReadingExportAnimals,
+  listSelectedExportAnimals,
   saveExportSettings,
 } from '../exportSettings';
 import { parseMicrochipFile } from '../microchips';
@@ -133,5 +134,20 @@ describe('a real recount', () => {
 
     const census = buildCensusExport(animals, options);
     expect(census.ok && census.text).toBe(fixture('20261206_1852.txt'));
+  });
+});
+
+describe('listSelectedExportAnimals', () => {
+  it('exports the selected animals except removed ones, with their latest reading', () => {
+    const codes = ['724010000000003', '724010000000001', '724010000000002'];
+    importReading(db, { file: parseMicrochipFile(codes.join('\n')), fileName: 'a.txt', date: '2026-11-01' });
+    importReading(db, { file: parseMicrochipFile(codes[0]), fileName: 'b.txt', date: '2026-12-01' });
+    const id = (code: string) => findSheepByCode(db, code)!.id;
+    removeSheep(db, id(codes[2]), { date: '2026-12-02', cause: 'sale' });
+
+    const result = listSelectedExportAnimals(db, [id(codes[0]), id(codes[1]), id(codes[2])]);
+    expect(result.animals.map((animal) => animal.nationalNumber)).toEqual(['010000000001', '010000000003']);
+    expect(result.removed).toBe(1);
+    expect(result.lastReadAt).toBe('2026-12-01');
   });
 });

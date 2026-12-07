@@ -12,11 +12,13 @@ type Props = {
   onChange: (range: OptionalDateRange) => void;
   /** Allows leaving either end empty (open range), e.g. for list filters. */
   optional?: boolean;
+  /** Shortcuts to the current year, previous year and current month; off for dates far in the past, e.g. births. */
+  presets?: boolean;
   now?: Date;
 };
 
 /** Two date fields plus shortcuts: current year, previous year, current month. */
-export function DateRangeField({ value, onChange, optional, now = new Date() }: Props) {
+export function DateRangeField({ value, onChange, optional, presets = true, now = new Date() }: Props) {
   const isPreset = (range: DateRange) => value.from === range.from && value.to === range.to;
 
   return (
@@ -41,23 +43,25 @@ export function DateRangeField({ value, onChange, optional, now = new Date() }: 
           />
         </View>
       </View>
-      <ChipRow>
-        {dateRangePresets.map((preset) => {
-          const range = preset.range(now);
-          const selected = isPreset(range);
-          return (
-            <Chip
-              key={preset.id}
-              label={preset.label}
-              selected={selected}
-              check={false}
-              onPress={() =>
-                onChange(selected && optional ? { from: null, to: null } : range)
-              }
-            />
-          );
-        })}
-      </ChipRow>
+      {presets ? (
+        <ChipRow>
+          {dateRangePresets.map((preset) => {
+            const range = preset.range(now);
+            const selected = isPreset(range);
+            return (
+              <Chip
+                key={preset.id}
+                label={preset.label}
+                selected={selected}
+                check={false}
+                onPress={() =>
+                  onChange(selected && optional ? { from: null, to: null } : range)
+                }
+              />
+            );
+          })}
+        </ChipRow>
+      ) : null}
     </View>
   );
 }

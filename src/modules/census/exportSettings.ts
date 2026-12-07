@@ -110,3 +110,34 @@ export function listReadingExportAnimals(
     .get();
   return { animals, removed: removed?.count ?? 0 };
 }
+
+/**
+ * Animals chosen by hand in the list, except the removed ones. `lastReadAt` is
+ * the most recent reading among them: the date of the recount they belong to.
+ */
+export function listSelectedExportAnimals(
+  db: SyncDatabase,
+  ids: readonly number[],
+): { animals: ExportAnimal[]; removed: number; lastReadAt: string | null } {
+  const animals: ExportAnimal[] = [];
+  let removed = 0;
+  let lastReadAt: string | null = null;
+  // In batches: SQLite limits the number of parameters of a query.
+  for (let i = 0; i < ids.length; i += 500) {
+    const rows = db
+      .select({ ...exportColumns, status: sheep.status, lastReadAt: sheep.lastReadAt })
+      .from(sheep)
+      .where(inArray(sheep.id, ids.slice(i, i + 500)))
+      .all();
+    for (const { status, lastReadAt: readAt, ...animal } of rows) {
+      if (status === 'removed') {
+        removed += 1;
+        continue;
+      }
+      animals.push(animal);
+      if (readAt && (!lastReadAt || readAt > lastReadAt)) lastReadAt = readAt;
+    }
+  }
+  animals.sort((a, b) => a.nationalNumber.localeCompare(b.nationalNumber));
+  return { animals, removed, lastReadAt };
+}

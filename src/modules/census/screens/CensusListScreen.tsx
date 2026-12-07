@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { FlatList, StyleSheet, View } from "react-native";
+import { BackHandler, FlatList, StyleSheet, Text, View } from "react-native";
 
 import { todayIso } from "@/core/dates";
 import { db } from "@/core/db";
@@ -8,6 +8,7 @@ import {
   Button,
   Chip,
   ChipRow,
+  DateRangeField,
   EmptyState,
   FilterGroup,
   Fab,
@@ -17,7 +18,9 @@ import {
   Screen,
   spacing,
   TextField,
+  typography,
   useThemeColors,
+  type OptionalDateRange,
 } from "@/core/ui";
 
 import { ActiveCount } from "../components/ActiveCount";
@@ -36,6 +39,7 @@ import {
   type TextFilter,
 } from "../repository";
 import { censusSection } from "../section";
+import { formatSheepIds } from "../selection";
 import {
   SHEEP_SEXES,
   SHEEP_STATUSES,
@@ -72,7 +76,19 @@ const openSheep = (id: number) =>
   router.push({ pathname: "/census/[id]", params: { id: String(id) } });
 const openImport = () => router.push("/census/import");
 const openReadings = () => router.push("/census/readings");
-const openExport = () => router.push("/census/export");
+const openExport = (ids?: Set<number>) =>
+  router.push(
+    ids
+      ? { pathname: "/census/export", params: { ids: formatSheepIds(ids) } }
+      : "/census/export",
+  );
+const openBulkEdit = (ids: Set<number>) =>
+  router.push({
+    pathname: "/census/bulk-edit",
+    params: { ids: formatSheepIds(ids) },
+  });
+
+const noDates: OptionalDateRange = { from: null, to: null };
 
 export default function CensusListScreen() {
   const colors = useThemeColors();
@@ -86,7 +102,11 @@ export default function CensusListScreen() {
   const [breed, setBreed] = useState<TextFilter>(null);
   const [groupName, setGroupName] = useState<TextFilter>(null);
   const [notReadMonths, setNotReadMonths] = useState<number | null>(null);
+  const [hasGivenBirth, setHasGivenBirth] = useState<boolean | null>(null);
+  const [born, setBorn] = useState<OptionalDateRange>(noDates);
   const [options, setOptions] = useState(emptyOptions);
+  // Animals selected for bulk edit or export; null while not selecting.
+  const [selected, setSelected] = useState<Set<number> | null>(null);
   const listRef = useRef<FlatList<SheepListItem>>(null);
 
   const [unknownSex, setUnknownSex] = useState(0);
@@ -102,18 +122,56 @@ export default function CensusListScreen() {
         notReadSince: notReadMonths
           ? monthsBefore(todayIso(), notReadMonths)
           : null,
+        hasGivenBirth,
+        bornFrom: born.from,
+        bornTo: born.to,
       }),
     );
     setCounts(countByStatus(db));
     setOptions(listSheepFilterOptions(db));
     setUnknownSex(countUnknownSex(db));
-  }, [code, status, sex, breed, groupName, notReadMonths]);
+  }, [code, status, sex, breed, groupName, notReadMonths, hasGivenBirth, born]);
   useFocusEffect(reload);
 
+  const selecting = selected !== null;
+  const toggleSelected = useCallback(
+    (id: number) =>
+      setSelected((current) => {
+        const next = new Set(current);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }),
+    [],
+  );
+  const startSelecting = useCallback(
+    (id: number) => setSelected(new Set([id])),
+    [],
+  );
+  // The system back button leaves the selection before leaving the screen.
+  useFocusEffect(
+    useCallback(() => {
+      if (!selecting) return undefined;
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          setSelected(null);
+          return true;
+        },
+      );
+      return () => subscription.remove();
+    }, [selecting]),
+  );
+
   const total = counts.active + counts.pending_review + counts.removed;
-  const activeFilters = [sex, breed, groupName, notReadMonths].filter(
-    (value) => value !== null,
-  ).length;
+  const activeFilters = [
+    sex,
+    breed,
+    groupName,
+    notReadMonths,
+    hasGivenBirth,
+    born.from ?? born.to,
+  ].filter((value) => value !== null).length;
 
   useLayoutEffect(() => {
     const toggleFilters = () => {
@@ -122,15 +180,79 @@ export default function CensusListScreen() {
         listRef.current?.scrollToOffset({ offset: 0, animated: true });
       setShowFilters(!showFilters);
     };
+    if (selected) {
+      const allShown =
+        animals.length > 0 &&
+        animals.every((animal) => selected.has(animal.id));
+      navigation.setOptions({
+        headerTitle:
+          selected.size === 1
+            ? "1 seleccionada"
+            : `${selected.size} seleccionadas`,
+        headerLeft: () => (
+          <View style={styles.headerStart}>
+            <HeaderIconButton
+              icon="close"
+              label="Dejar de seleccionar"
+              onPress={() => setSelected(null)}
+            />
+          </View>
+        ),
+        headerRight: () => (
+          <View style={styles.headerActions}>
+            <HeaderIconButton
+              icon={allShown ? "select-off" : "select-all"}
+              label={
+                allShown
+                  ? "Quitar las del listado"
+                  : "Seleccionar las del listado"
+              }
+              onPress={() =>
+                setSelected((current) => {
+                  const next = new Set(current);
+                  for (const animal of animals) {
+                    if (allShown) next.delete(animal.id);
+                    else next.add(animal.id);
+                  }
+                  return next;
+                })
+              }
+            />
+            {selected.size > 0 ? (
+              <>
+                <HeaderIconButton
+                  icon="pencil-outline"
+                  label="Editar las seleccionadas"
+                  onPress={() => openBulkEdit(selected)}
+                />
+                <HeaderIconButton
+                  icon="file-export-outline"
+                  label="Exportar las seleccionadas"
+                  onPress={() => openExport(selected)}
+                />
+              </>
+            ) : null}
+          </View>
+        ),
+      });
+      return;
+    }
     navigation.setOptions({
+      headerTitle: censusSection.title,
+      headerLeft: undefined,
       headerRight:
         total > 0
           ? () => (
               <View style={styles.headerActions}>
                 <HeaderIconButton
+                  icon="checkbox-multiple-marked-outline"
+                  label="Seleccionar"
+                  onPress={() => setSelected(new Set())}
+                />
+                <HeaderIconButton
                   icon="file-export-outline"
                   label="Exportar"
-                  onPress={openExport}
+                  onPress={() => openExport()}
                 />
                 <HeaderIconButton
                   icon="history"
@@ -148,13 +270,15 @@ export default function CensusListScreen() {
             )
           : undefined,
     });
-  }, [navigation, total, activeFilters, showFilters]);
+  }, [navigation, total, activeFilters, showFilters, selected, animals]);
   const filtered = code.trim() !== "" || status !== null || activeFilters > 0;
   const clearFilters = () => {
     setSex(null);
     setBreed(null);
     setGroupName(null);
     setNotReadMonths(null);
+    setHasGivenBirth(null);
+    setBorn(noDates);
   };
 
   const toolbar =
@@ -251,6 +375,38 @@ export default function CensusListScreen() {
                 />
               ))}
             </FilterGroup>
+            <FilterGroup label="Ha parido">
+              <Chip
+                label="Todas"
+                selected={hasGivenBirth === null}
+                onPress={() => setHasGivenBirth(null)}
+              />
+              <Chip
+                label="Han parido"
+                selected={hasGivenBirth === true}
+                onPress={() =>
+                  setHasGivenBirth(hasGivenBirth === true ? null : true)
+                }
+              />
+              <Chip
+                label="No han parido"
+                selected={hasGivenBirth === false}
+                onPress={() =>
+                  setHasGivenBirth(hasGivenBirth === false ? null : false)
+                }
+              />
+            </FilterGroup>
+            <View style={styles.dates}>
+              <Text style={[typography.captionStrong, { color: colors.text }]}>
+                Fecha de nacimiento
+              </Text>
+              <DateRangeField
+                value={born}
+                onChange={setBorn}
+                optional
+                presets={false}
+              />
+            </View>
             <View style={styles.panelActions}>
               {activeFilters ? (
                 <Button
@@ -276,7 +432,7 @@ export default function CensusListScreen() {
     <Screen
       insideTabs
       fab={
-        total > 0 ? (
+        total > 0 && !selecting ? (
           <Fab
             label="Importar"
             icon="file-upload-outline"
@@ -284,15 +440,24 @@ export default function CensusListScreen() {
           />
         ) : null
       }
-      fabStart={total > 0 ? <ActiveCount count={counts.active} /> : null}
+      fabStart={
+        total > 0 && !selecting ? <ActiveCount count={counts.active} /> : null
+      }
     >
       <FlatList
         ref={listRef}
         data={animals}
         keyExtractor={(animal) => String(animal.id)}
         renderItem={({ item }) => (
-          <SheepRow animal={item} onPress={openSheep} />
+          <SheepRow
+            animal={item}
+            onPress={selecting ? toggleSelected : openSheep}
+            // Always set: without it, releasing a long press also counts as a tap.
+            onLongPress={selecting ? toggleSelected : startSelecting}
+            selected={selected ? selected.has(item.id) : undefined}
+          />
         )}
+        extraData={selected}
         ListHeaderComponent={toolbar}
         ListHeaderComponentStyle={styles.header}
         ItemSeparatorComponent={Separator}
@@ -383,6 +548,8 @@ const styles = StyleSheet.create({
   panel: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.md },
   list: { padding: spacing.md, paddingBottom: FAB_CLEARANCE, flexGrow: 1 },
   separator: { height: spacing.sm },
+  headerStart: { paddingLeft: spacing.xs },
+  dates: { gap: spacing.sm },
   headerActions: {
     flexDirection: "row",
     alignItems: "center",

@@ -22,6 +22,10 @@ type Props = {
   /** Small buttons under the lines, e.g. a `Repetir` chip. */
   actions?: ReactNode;
   onPress?: () => void;
+  /** E.g. to start selecting items of a list. */
+  onLongPress?: () => void;
+  /** Highlighted as chosen, e.g. while selecting items of a list. */
+  selected?: boolean;
 };
 
 function badgeColor(colors: ThemeColors, tone: BadgeTone): string {
@@ -39,6 +43,8 @@ export function ListItem({
   badgeTone = 'neutral',
   actions,
   onPress,
+  onLongPress,
+  selected,
 }: Props) {
   const colors = useThemeColors();
   const shown = (lines ?? [subtitle]).filter((line): line is string => Boolean(line));
@@ -46,9 +52,14 @@ export function ListItem({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={selected === undefined ? undefined : { selected }}
       onPress={onPress}
+      onLongPress={onLongPress}
       android_ripple={{ color: colors.ripple }}
-      style={[styles.card, { backgroundColor: colors.surfaceContainer }]}
+      style={[
+        styles.card,
+        { backgroundColor: selected ? colors.surfaceContainerHigh : colors.surfaceContainer },
+      ]}
     >
       {leading}
       <View style={styles.texts}>
