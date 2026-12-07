@@ -57,6 +57,8 @@ Referencia visual de la app. Los valores viven como tokens en `src/core/ui/theme
 | `onDangerContainer` / `dangerContainer` (icono `danger`) | 12.77 (5.14) | 10.23 (7.62) |
 | `onWarningContainer` / `warningContainer` (icono `warning`) | 10.39 (5.20) | 10.08 (8.04) |
 | `outline` / `surface` (borde, componente no textual ≥ 3:1) | 4.36 | 5.23 |
+| `primary` / `surfaceContainerHigh` (`ListItem` seleccionado) | 5.02 | 6.54 |
+| `warning` / `surfaceContainerHigh` (etiqueta de `ListItem` seleccionado) | 4.67 | 8.26 |
 
 Al añadir o cambiar un color, calcula su contraste (fórmula WCAG) contra cada fondo donde se use y añádelo a esta tabla.
 
@@ -118,7 +120,7 @@ En un `TextInput` se anula el `lineHeight` (desplaza el texto y el cursor en And
 - **`Chip`**: elección o filtro; seleccionado, tonal y con ✓ (`check={false}` en filas cortas que deben caber en una línea, como los periodos predefinidos). `ChipRow` los agrupa.
 
 ### Listas
-- **`ListItem`**: tarjeta tonal. `title` (lo principal: cantidad, matrícula, producto), `lines` (la primera en `text`, el resto en `textMuted`), `leading` (p. ej. `DateBadge`), `badge` + `badgeTone` (`neutral` por defecto; `primary` para algo destacado como «Automática»; `warning`), `actions` (chips dentro de la tarjeta).
+- **`ListItem`**: tarjeta tonal. `title` (lo principal: cantidad, matrícula, producto), `lines` (la primera en `text`, el resto en `textMuted`), `leading` (p. ej. `DateBadge`), `badge` + `badgeTone` (`neutral` por defecto; `primary` para algo destacado como «Automática»; `warning`), `actions` (chips dentro de la tarjeta). Para seleccionar varios: `onLongPress` empieza la selección y `selected` pinta la tarjeta en `surfaceContainerHigh`, con una casilla (`checkbox-marked` en `primary` / `checkbox-blank-outline`) como `leading`. `primaryContainer` no sirve de fondo de tarjeta: `textMuted` queda en 4.44 en oscuro.
 - **`DateBadge`**: día y mes abreviado (`23` / `oct`) a la izquierda de los registros con fecha.
 - **`groupByMonth`** (`src/core/dates.ts`): secciones por mes para `SectionList`, con título «Octubre 2026».
 - **`ListToolbar`** + **`FilterGroup`**: chips de acción, «Filtros (n)», «Quitar filtros» y panel de filtros tonal.

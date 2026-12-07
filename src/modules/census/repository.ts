@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, like, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, like, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
 
 import type { SyncDatabase } from '@/core/db/types';
@@ -26,6 +26,10 @@ export type SheepFilters = {
   groupName?: TextFilter;
   /** ISO date: animals never read or last read before it. */
   notReadSince?: string | null;
+  hasGivenBirth?: boolean | null;
+  /** ISO dates, both included; animals without a birth date are left out when either is set. */
+  bornFrom?: string | null;
+  bornTo?: string | null;
 };
 
 /** Filter value for animals with an empty optional text field (breed, group). */
@@ -97,6 +101,11 @@ export function listSheep(db: SyncDatabase, filters: SheepFilters = {}): SheepLi
         filters.notReadSince
           ? or(isNull(sheep.lastReadAt), lt(sheep.lastReadAt, filters.notReadSince))
           : undefined,
+        filters.hasGivenBirth === true || filters.hasGivenBirth === false
+          ? eq(sheep.hasGivenBirth, filters.hasGivenBirth)
+          : undefined,
+        filters.bornFrom ? gte(sheep.birthDate, filters.bornFrom) : undefined,
+        filters.bornTo ? lte(sheep.birthDate, filters.bornTo) : undefined,
       ),
     )
     .orderBy(asc(sheep.nationalNumber))
@@ -120,6 +129,28 @@ export function listSheepFilterOptions(db: SyncDatabase): SheepFilterOptions {
     withoutBreed: missing(sheep.breed),
     withoutGroup: missing(sheep.groupName),
   };
+}
+
+/** Fields changed at once on several animals; those left out do not change. */
+export type SheepBulkChanges = Partial<
+  Pick<SheepDetailsInput, 'sex' | 'breed' | 'birthDate' | 'groupName' | 'hasGivenBirth'>
+>;
+
+/** Applies the same changes to the animals `ids`; returns how many changed. */
+export function updateSheepBulk(db: SyncDatabase, ids: readonly number[], changes: SheepBulkChanges): number {
+  if (ids.length === 0 || Object.keys(changes).length === 0) return 0;
+  let changed = 0;
+  db.transaction((tx) => {
+    inBatches(ids, (batch) => {
+      changed += tx
+        .update(sheep)
+        .set({ ...changes, ...touch })
+        .where(inArray(sheep.id, batch))
+        .returning({ id: sheep.id })
+        .all().length;
+    });
+  });
+  return changed;
 }
 
 /** Number of animals in each status, including those with none. */

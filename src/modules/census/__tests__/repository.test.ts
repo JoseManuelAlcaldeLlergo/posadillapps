@@ -23,6 +23,7 @@ import {
   previewImport,
   reactivateSheep,
   removeSheep,
+  updateSheepBulk,
   updateSheepDetails,
 } from '../repository';
 
@@ -273,5 +274,67 @@ describe('editing animals', () => {
     expect(findSheepByCode(db, '010000000001')?.electronicCode).toBe(A);
     expect(findSheepByCode(db, 'ES 0100 0000 0001')?.electronicCode).toBe(A);
     expect(findSheepByCode(db, '0100')).toBeUndefined();
+  });
+});
+
+describe('filters by birth', () => {
+  it('filters by having given birth and by a birth date range', () => {
+    importCodes([A, B, C], '2026-12-04');
+    const id = (code: string) => findSheepByCode(db, code)!.id;
+    updateSheepBulk(db, [id(A)], { hasGivenBirth: true, birthDate: '2019-03-10' });
+    updateSheepBulk(db, [id(B)], { birthDate: '2022-06-01' });
+    const codes = (filters: Parameters<typeof listSheep>[1]) =>
+      listSheep(db, filters).map((animal) => animal.electronicCode);
+
+    expect(codes({ hasGivenBirth: true })).toEqual([A]);
+    expect(codes({ hasGivenBirth: false })).toEqual([B, C]);
+    // Both ends included; without a birth date (C) they never match.
+    expect(codes({ bornFrom: '2019-03-10', bornTo: '2022-06-01' })).toEqual([A, B]);
+    expect(codes({ bornFrom: '2020-01-01' })).toEqual([B]);
+    expect(codes({ bornTo: '2019-12-31' })).toEqual([A]);
+  });
+});
+
+describe('updateSheepBulk', () => {
+  it('changes only the given fields of the given animals', () => {
+    importCodes([A, B, C], '2026-12-04');
+    const a = findSheepByCode(db, A)!;
+    updateSheepDetails(db, a.id, {
+      sex: 'male',
+      breed: null,
+      birthDate: '2020-01-01',
+      groupName: 'Lote 1',
+      hasGivenBirth: false,
+      damId: null,
+      sireId: null,
+      notes: 'Cojea',
+    });
+    const ids = [a.id, findSheepByCode(db, B)!.id];
+
+    expect(updateSheepBulk(db, ids, { breed: 'Merina' })).toBe(2);
+
+    expect(getSheep(db, a.id)).toMatchObject({
+      breed: 'Merina',
+      sex: 'male',
+      birthDate: '2020-01-01',
+      groupName: 'Lote 1',
+      notes: 'Cojea',
+    });
+    expect(findSheepByCode(db, B)!.breed).toBe('Merina');
+    expect(findSheepByCode(db, C)!.breed).toBeNull();
+  });
+
+  it('does nothing without animals or changes', () => {
+    importCodes([A], '2026-12-04');
+    const id = findSheepByCode(db, A)!.id;
+    expect(updateSheepBulk(db, [], { breed: 'Merina' })).toBe(0);
+    expect(updateSheepBulk(db, [id], {})).toBe(0);
+  });
+
+  it('changes the whole real flock at once', () => {
+    importReading(db, { file: fixtureFile(), fileName: FIXTURE_NAME, date: '2026-12-04' });
+    const ids = listSheep(db).map((animal) => animal.id);
+    expect(updateSheepBulk(db, ids, { breed: 'Merina' })).toBe(440);
+    expect(listSheep(db, { breed: 'Merina' })).toHaveLength(440);
   });
 });

@@ -33,6 +33,7 @@ import {
   getExportSettings,
   listExportAnimals,
   listReadingExportAnimals,
+  listSelectedExportAnimals,
   saveExportSettings,
   type ExportSettings,
 } from "../exportSettings";
@@ -51,8 +52,9 @@ const FORMATS: SelectOption<Format>[] = [
   { value: "unitransfer", label: "UNITRANSFER" },
 ];
 
-/** A reading's id, or the whole census. */
+/** Besides a reading's id: the whole census, or the animals selected in the list. */
 const WHOLE_CENSUS = "census";
+const SELECTED = "selected";
 
 function problemText(problem: CensusExportProblem): string {
   switch (problem.kind) {
@@ -63,12 +65,24 @@ function problemText(problem: CensusExportProblem): string {
   }
 }
 
+type Props = {
+  /** Animals selected in the list: then they are what is exported by default. */
+  sheepIds?: number[];
+};
+
 /**
  * Export of a recount: the census file to upload to PIGGAN, or the
  * intermediate file for UNITRANSFER, shared as a .txt.
  */
-export default function ExportScreen() {
+export default function ExportScreen({ sheepIds }: Props) {
   const colors = useThemeColors();
+  const [selectedIds] = useState(() => sheepIds ?? []);
+  // Most recent reading among the selected animals: the date of their recount.
+  const [selectedReadAt] = useState(() =>
+    selectedIds.length > 0
+      ? listSelectedExportAnimals(db, selectedIds).lastReadAt
+      : null,
+  );
   const [farmCode] = useState(() => getFarmCode(db));
   const [readings] = useState(() => listReadings(db));
   const [settings, setSettings] = useState<ExportSettings>(() =>
@@ -76,12 +90,21 @@ export default function ExportScreen() {
   );
   const [format, setFormat] = useState<Format>("census");
   const [source, setSource] = useState<string>(
-    readings[0] ? String(readings[0].id) : WHOLE_CENSUS,
+    selectedIds.length > 0
+      ? SELECTED
+      : readings[0]
+        ? String(readings[0].id)
+        : WHOLE_CENSUS,
   );
   const reading = readings.find((item) => String(item.id) === source);
-  // The date of the recount: the reading's, or today for the whole census.
+  // The date of the recount: the reading's, that of the selected animals, or today.
+  const dateOf = (value: string) =>
+    value === SELECTED
+      ? (selectedReadAt ?? todayIso())
+      : (readings.find((item) => String(item.id) === value)?.date ??
+        todayIso());
   const [identificationDate, setIdentificationDate] = useState<string | null>(
-    reading?.date ?? todayIso(),
+    () => dateOf(source),
   );
   const [includePending, setIncludePending] = useState(false);
   const [operatorError, setOperatorError] = useState<string | undefined>();
@@ -90,6 +113,9 @@ export default function ExportScreen() {
   // Bumped to reload the animals after marking those of unknown sex as females.
   const [version, setVersion] = useState(0);
   const { animals, removed, pendingCount } = useMemo(() => {
+    if (source === SELECTED) {
+      return { ...listSelectedExportAnimals(db, selectedIds), pendingCount: 0 };
+    }
     if (reading) {
       return { ...listReadingExportAnimals(db, reading.id), pendingCount: 0 };
     }
@@ -101,7 +127,7 @@ export default function ExportScreen() {
       pendingCount: withPending.length - active.length,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` only triggers the reload
-  }, [reading, includePending, version]);
+  }, [source, reading, selectedIds, includePending, version]);
   const withoutBirthDate = animals.filter((animal) => !animal.birthDate).length;
 
   const result = useMemo(() => {
@@ -126,6 +152,14 @@ export default function ExportScreen() {
   }
 
   const sourceOptions: SelectOption<string>[] = [
+    ...(selectedIds.length > 0
+      ? [
+          {
+            value: SELECTED,
+            label: `Seleccionadas en el listado (${selectedIds.length})`,
+          },
+        ]
+      : []),
     ...readings.map((item) => ({
       value: String(item.id),
       label: `Lectura del ${formatDate(item.date)} (${countText(item.totalRead, "leída", "leídas")})`,
@@ -135,8 +169,7 @@ export default function ExportScreen() {
 
   const onSourceChange = (value: string) => {
     setSource(value);
-    const chosen = readings.find((item) => String(item.id) === value);
-    setIdentificationDate(chosen?.date ?? todayIso());
+    setIdentificationDate(dateOf(value));
   };
 
   const code = (field: CodeField) => ({
@@ -215,9 +248,11 @@ export default function ExportScreen() {
         {countText(animals.length, "animal", "animales")} · explotación{" "}
         {farmCode}
       </Text>
-      {reading ? (
+      {source === SELECTED || reading ? (
         <Text style={[typography.caption, { color: colors.textMuted }]}>
-          Los leídos en esa lectura
+          {source === SELECTED
+            ? "Las que elegiste en el listado"
+            : "Los leídos en esa lectura"}
           {removed > 0
             ? `, menos ${countText(removed, "que está de baja", "que están de baja")}`
             : ""}

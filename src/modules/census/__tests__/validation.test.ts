@@ -1,4 +1,10 @@
-import { validateSheepForm, type SheepFormValues } from '../validation';
+import {
+  describeBulkChanges,
+  validateBulkEdit,
+  validateSheepForm,
+  type BulkEditValues,
+  type SheepFormValues,
+} from '../validation';
 
 const empty: SheepFormValues = {
   sex: 'unknown',
@@ -72,5 +78,42 @@ describe('validateSheepForm', () => {
   it('rejects a birth date in the future', () => {
     const result = validateSheepForm({ ...empty, birthDate: '2026-12-05' }, 3, findByCode, TODAY);
     expect(result).toEqual({ ok: false, errors: { birthDate: 'La fecha de nacimiento no puede ser futura' } });
+  });
+});
+
+describe('validateBulkEdit', () => {
+  const empty: BulkEditValues = { sex: null, breed: '', groupName: '', birthDate: null, hasGivenBirth: null };
+  const today = '2026-12-07';
+
+  it('keeps only what was filled in', () => {
+    expect(validateBulkEdit({ ...empty, breed: '  Merina ', hasGivenBirth: false }, today)).toEqual({
+      ok: true,
+      changes: { breed: 'Merina', hasGivenBirth: false },
+    });
+    expect(validateBulkEdit({ ...empty, sex: 'female', groupName: 'Lote 2', birthDate: '2020-05-01' }, today)).toEqual({
+      ok: true,
+      changes: { sex: 'female', groupName: 'Lote 2', birthDate: '2020-05-01' },
+    });
+  });
+
+  it('asks for something to change', () => {
+    expect(validateBulkEdit({ ...empty, breed: '   ' }, today)).toEqual({
+      ok: false,
+      errors: { form: 'Rellena al menos un dato para cambiarlo' },
+    });
+  });
+
+  it('rejects a future birth date', () => {
+    const result = validateBulkEdit({ ...empty, birthDate: '2026-12-08' }, today);
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe('describeBulkChanges', () => {
+  it('lists the changes for the confirmation', () => {
+    expect(
+      describeBulkChanges({ sex: 'female', breed: 'Merina', groupName: 'Lote 1', birthDate: '2020-05-01', hasGivenBirth: true }),
+    ).toBe('Sexo: hembra · Raza: Merina · Lote: Lote 1 · Nacimiento: 01-05-2020 · Ha parido: sí');
+    expect(describeBulkChanges({ hasGivenBirth: false })).toBe('Ha parido: no');
   });
 });
