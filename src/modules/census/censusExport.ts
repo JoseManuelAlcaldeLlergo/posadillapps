@@ -1,3 +1,5 @@
+import { formatDate } from '@/core/export';
+
 import type { Sheep } from './schema';
 import type { SheepSex } from './types';
 
@@ -92,11 +94,7 @@ export function buildCensusExport(
   animals: readonly ExportAnimal[],
   options: CensusExportOptions,
 ): CensusExportResult {
-  const problems: CensusExportProblem[] = [];
-  const missingBirthDate = options.defaultBirthDate
-    ? 0
-    : animals.filter((animal) => !animal.birthDate).length;
-  if (missingBirthDate > 0) problems.push({ kind: 'missingBirthDate', count: missingBirthDate });
+  const problems = birthDateProblems(animals, options.defaultBirthDate);
   const tooLarge = animals.filter((animal) => !fitsElectronicId(animal.nationalNumber));
   if (tooLarge.length > 0) {
     problems.push({
@@ -120,7 +118,7 @@ export function buildCensusExport(
       '0', // Dupli: not a duplicate tag
       options.breedCode,
       options.identificationType,
-      options.operatorCode,
+      operatorCodeForCensus(options.operatorCode),
       '', // Cr
       SEX_CODES[animal.sex],
       '0', // Cebo: not for fattening
@@ -128,13 +126,101 @@ export function buildCensusExport(
     ].join(';'),
   );
 
+  return success(animals, [CENSUS_EXPORT_HEADER, ...lines]);
+}
+
+function birthDateProblems(
+  animals: readonly ExportAnimal[],
+  defaultBirthDate: string | null,
+): CensusExportProblem[] {
+  const missing = defaultBirthDate ? 0 : animals.filter((animal) => !animal.birthDate).length;
+  return missing > 0 ? [{ kind: 'missingBirthDate', count: missing }] : [];
+}
+
+function success(animals: readonly ExportAnimal[], lines: string[]): CensusExportResult {
   return {
     ok: true,
-    text: [CENSUS_EXPORT_HEADER, ...lines].join(CENSUS_EXPORT_EOL) + CENSUS_EXPORT_EOL,
-    rows: lines.length,
+    text: lines.join(CENSUS_EXPORT_EOL) + CENSUS_EXPORT_EOL,
+    rows: animals.length,
     usedDefaultBirthDate: animals.filter((animal) => !animal.birthDate).length,
     unknownSex: animals.filter((animal) => animal.sex === 'unknown').length,
   };
+}
+
+/**
+ * `Tec` in the census file: 10 characters, padded with zeros on the left, as
+ * UNITRANSFER writes it (it turns `30205842B` into `030205842B`).
+ */
+export function operatorCodeForCensus(code: string): string {
+  return code.padStart(10, '0');
+}
+
+// --- Intermediate file for UNITRANSFER ---
+
+/**
+ * Intermediate file that UNITRANSFER turns into the census file above: one
+ * row per animal, no header, fields separated by `;` and ending with `;`.
+ *
+ *   10040000724010000562478;;04/12/2026;12345678T;000000000001;0;Merina;Bl Celt;BCr;27/10/2016;H;
+ *
+ * electronic identifier, (empty), identification date, operator, farm code
+ * without `ES`, `0`, breed, device, identification kind, birth date and sex
+ * (`H` / `M`). Rows in electronic code order.
+ */
+export const UNITRANSFER = {
+  /** Breed name, which UNITRANSFER turns into `Raza` `1`. */
+  breed: 'Merina',
+  /** Device and kind of identification, as in the farm's files. */
+  device: 'Bl Celt',
+  identificationKind: 'BCr',
+} as const;
+
+const UNITRANSFER_SEX: Record<SheepSex, string> = { male: 'M', female: 'H', unknown: 'H' };
+
+export type UnitransferOptions = Pick<
+  CensusExportOptions,
+  'farmCode' | 'operatorCode' | 'speciesCode' | 'defaultBirthDate' | 'identificationDate'
+>;
+
+/**
+ * Electronic identifier as UNITRANSFER reads it: `1` (animal), the species in
+ * 3 digits (`004`), `0000` and the 15-digit code.
+ */
+export function unitransferId(countryCode: string, nationalNumber: string, speciesCode: string): string {
+  return `1${speciesCode.padStart(3, '0')}0000${countryCode.padStart(3, '0')}${nationalNumber}`;
+}
+
+export function buildUnitransferExport(
+  animals: readonly ExportAnimal[],
+  options: UnitransferOptions,
+): CensusExportResult {
+  const problems = birthDateProblems(animals, options.defaultBirthDate);
+  if (problems.length > 0) return { ok: false, problems };
+
+  const code = (animal: ExportAnimal) => animal.countryCode.padStart(3, '0') + animal.nationalNumber;
+  const sorted = [...animals].sort((a, b) => code(a).localeCompare(code(b)));
+  const lines = sorted.map((animal) =>
+    [
+      unitransferId(animal.countryCode, animal.nationalNumber, options.speciesCode),
+      '',
+      formatDate(options.identificationDate, '/'),
+      options.operatorCode.replace(/^0+/, ''),
+      options.farmCode.replace(/^[A-Z]{2}/i, ''),
+      '0',
+      UNITRANSFER.breed,
+      UNITRANSFER.device,
+      UNITRANSFER.identificationKind,
+      formatDate(animal.birthDate ?? options.defaultBirthDate ?? '', '/'),
+      UNITRANSFER_SEX[animal.sex],
+      '', // rows end with ';'
+    ].join(';'),
+  );
+  return success(animals, lines);
+}
+
+/** `Recensado_04-12-2026_para_unitransfer.txt`, with the identification date. */
+export function unitransferFileName(identificationDate: string): string {
+  return `Recensado_${formatDate(identificationDate)}_para_unitransfer.txt`;
 }
 
 /** `20251102_1911.txt`: date and time of the export, as the official files. */

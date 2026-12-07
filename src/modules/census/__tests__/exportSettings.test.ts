@@ -1,14 +1,19 @@
 /**
  * @jest-environment node
  */
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { createTestDb } from '@/core/db/testing/createTestDb';
 import type { SyncDatabase } from '@/core/db/types';
 
 import { censusBackup } from '../backup';
+import { buildCensusExport, buildUnitransferExport, unitransferFileName } from '../censusExport';
 import {
   DEFAULT_EXPORT_SETTINGS,
   getExportSettings,
   listExportAnimals,
+  listReadingExportAnimals,
   saveExportSettings,
 } from '../exportSettings';
 import { parseMicrochipFile } from '../microchips';
@@ -78,5 +83,55 @@ describe('listExportAnimals', () => {
       '010000000002',
       '010000000003',
     ]);
+  });
+});
+
+describe('listReadingExportAnimals', () => {
+  it('exports the animals read in the reading, except those removed since', () => {
+    const codes = ['724010000000003', '724010000000001', '724010000000002'];
+    const first = importReading(db, {
+      file: parseMicrochipFile(codes.join('\n')),
+      fileName: 'a.txt',
+      date: '2026-11-01',
+    });
+    importReading(db, { file: parseMicrochipFile(codes[0]), fileName: 'b.txt', date: '2026-12-01' });
+    removeSheep(db, findSheepByCode(db, codes[1])!.id, { date: '2026-12-02', cause: 'sale' });
+
+    const { animals, removed } = listReadingExportAnimals(db, first.readingId);
+    expect(animals.map((animal) => animal.nationalNumber)).toEqual(['010000000002', '010000000003']);
+    expect(removed).toBe(1);
+  });
+});
+
+/**
+ * A real recount, from the reader's file to the two files of the official
+ * process: the intermediate one for UNITRANSFER and the one UNITRANSFER made
+ * from it to upload to the census. Farm and operator codes are made up.
+ */
+describe('a real recount', () => {
+  const fixture = (name: string) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'latin1');
+
+  it('gives the same files as the official process', () => {
+    const { readingId } = importReading(db, {
+      file: parseMicrochipFile(fixture('Microchips 04-12-2026.txt')),
+      fileName: 'Microchips 04-12-2026.txt',
+      date: '2026-12-04',
+    });
+    const { animals } = listReadingExportAnimals(db, readingId);
+    expect(animals).toHaveLength(440);
+
+    const options = {
+      ...DEFAULT_EXPORT_SETTINGS,
+      farmCode: 'ES000000000001',
+      // As typed in UNITRANSFER, without the leading zero.
+      operatorCode: '12345678T',
+      identificationDate: '2026-12-04',
+    };
+    const intermediate = buildUnitransferExport(animals, options);
+    expect(intermediate.ok && intermediate.text).toBe(fixture('Recensado_04-12-2026_para_unitransfer.txt'));
+    expect(unitransferFileName(options.identificationDate)).toBe('Recensado_04-12-2026_para_unitransfer.txt');
+
+    const census = buildCensusExport(animals, options);
+    expect(census.ok && census.text).toBe(fixture('20261206_1852.txt'));
   });
 });

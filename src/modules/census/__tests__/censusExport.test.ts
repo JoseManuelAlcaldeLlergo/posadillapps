@@ -6,6 +6,8 @@ import {
   CENSUS_EXPORT_HEADER,
   censusExportFileName,
   electronicIdHex,
+  operatorCodeForCensus,
+  unitransferId,
   type CensusExportOptions,
   type ExportAnimal,
 } from '../censusExport';
@@ -41,6 +43,19 @@ describe('electronicIdHex', () => {
 
   it('rejects national numbers that do not fit in 38 bits', () => {
     expect(() => electronicIdHex('724', '274877906944', '04')).toThrow(RangeError);
+  });
+});
+
+describe('operatorCodeForCensus', () => {
+  it('pads the operator code to 10 characters, as UNITRANSFER does', () => {
+    expect(operatorCodeForCensus('30205842B')).toBe('030205842B');
+    expect(operatorCodeForCensus('030205842B')).toBe('030205842B');
+  });
+});
+
+describe('unitransferId', () => {
+  it('prefixes the 15-digit code with the animal flag, the species and zeros', () => {
+    expect(unitransferId('724', '010000562478', '04')).toBe('10040000724010000562478');
   });
 });
 
